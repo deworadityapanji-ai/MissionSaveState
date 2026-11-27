@@ -13,7 +13,7 @@ using UnityEngine;
 namespace MissionSaveState;
 
 [BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
-public sealed class Plugin : BaseUnityPlugin
+public sealed partial class Plugin : BaseUnityPlugin
 {
     internal static Plugin Instance { get; private set; }
     private ConfigEntry<KeyboardShortcut> saveShortcut;
@@ -37,6 +37,10 @@ public sealed class Plugin : BaseUnityPlugin
     {
         saveShortcut = Config.Bind("General", "SaveShortcut",
             new KeyboardShortcut(KeyCode.F10), "Save the current mission to the Saves tab.");
+        quickLoadShortcut = Config.Bind("General", "QuickLoadShortcut",
+            new KeyboardShortcut(KeyCode.F9), "Load the newest save of the current mission.");
+        confirmQuickLoad = Config.Bind("General", "ConfirmQuickLoad", false,
+            "Require a second press within three seconds before loading a save.");
         saveOnExit = Config.Bind("General", "SaveOnExit", false,
             "Save before leaving or restarting an ongoing mission as the host, or before closing the game.");
         playSaveSound = Config.Bind("General", "PlaySaveSound", true,
@@ -63,12 +67,17 @@ public sealed class Plugin : BaseUnityPlugin
     {
         if (exitAttempt != null && !ReferenceEquals(exitAttempt, MissionManager.CurrentMission))
             exitAttempt = null;
+        if (quickLoadConfirmation is { } confirmation && (Time.realtimeSinceStartup >= confirmation.ExpiresAt
+            || !ReferenceEquals(confirmation.Source, MissionManager.CurrentMission)))
+            quickLoadConfirmation = null;
         CampaignRestorePatches.WarnPendingAmmo();
         UnitContinuityPatches.WarnPending();
         if (pendingWrite?.IsCompleted == true)
             CompleteWrite();
         if (saveShortcut.Value.IsDown())
             RequestSave();
+        if (quickLoadShortcut.Value.IsDown())
+            RequestQuickLoad();
     }
 
     private void OnGUI() => feedback?.Draw();
@@ -112,7 +121,7 @@ public sealed class Plugin : BaseUnityPlugin
         return null;
     }
 
-    internal bool CanOfferSave() => !ReferenceEquals(exitAttempt, MissionManager.CurrentMission)
+    internal bool CanOfferSave() => !quickLoadInProgress && !ReferenceEquals(exitAttempt, MissionManager.CurrentMission)
         && UnavailableReason() == null;
     internal bool SaveInProgress => saving;
 
@@ -124,6 +133,8 @@ public sealed class Plugin : BaseUnityPlugin
     {
         try
         {
+            if (quickLoadInProgress)
+                return;
             if (saving || Time.realtimeSinceStartup < nextSaveAt)
                 return;
             nextSaveAt = Time.realtimeSinceStartup + 2f;
@@ -156,6 +167,9 @@ public sealed class Plugin : BaseUnityPlugin
 
     internal void SaveBeforeExit()
     {
+        // Quit buttons, network shutdown and application exit all come through this method.
+        if (quickLoadInProgress)
+            return;
         try
         {
             // The worker only touches disk. Waiting here cannot depend on Unity's player loop.

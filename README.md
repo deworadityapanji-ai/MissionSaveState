@@ -11,8 +11,9 @@ Long mission and need to stop? Press a key, quit, and come back tomorrow with th
 ## How it works
 
 1. **Save:** press **F10** during a mission, or open the pause menu and choose **Save Mission**. You'll see "Mission saved" and hear a chime.
-2. **Continue:** on the main menu, **Continue** jumps straight into your newest save.
-3. **Load Save:** opens the new **Saves** tab, where you can pick any save.
+2. **Quick Load:** press **F9** or choose **Quick Load** in the pause menu to reload the newest save of the mission you're playing. Handy for practising a manoeuvre.
+3. **Continue:** on the main menu, **Continue** jumps straight into your newest save.
+4. **Load Save:** opens the new **Saves** tab, where you can pick any save.
 
 ## Install
 
@@ -29,6 +30,8 @@ Change these with the F1 menu (if you have [ConfigurationManager](https://github
 | Setting | Default | What it does |
 |---|---|---|
 | Save shortcut | F10 | The key that saves. |
+| Quick load shortcut | F9 | Loads the newest save of the current mission. |
+| Confirm quick load | Off | Press twice within three seconds to load. |
 | Save on exit | Off | Saves automatically when you leave or restart a mission or close the game, unless the mission is already won or lost. |
 | Play save sound | On | Plays a chime when a save finishes. |
 | Max saves | 0 | 0 keeps every save. Set a number to delete the oldest saves automatically. |

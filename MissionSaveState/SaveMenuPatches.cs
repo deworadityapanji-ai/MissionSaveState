@@ -22,70 +22,80 @@ internal static class SaveMenuPatches
     private sealed class MenuState
     {
         internal MenuButtons Buttons;
-    }
 
-    private sealed class MenuButtons
-    {
-        private readonly Button missions;
-        private readonly Button resume;
-        private readonly Button load;
-        private readonly Navigation original;
-        private readonly bool horizontal;
-        private readonly Selectable next;
-        private readonly Navigation nextOriginal;
-        private readonly bool hasBackLink;
         private int appliedRevision = -1;
-
-        internal MenuButtons(Button missions, Button resume, Button load)
-        {
-            this.missions = missions;
-            this.resume = resume;
-            this.load = load;
-            original = missions.navigation;
-            horizontal = missions.transform.parent.GetComponent<HorizontalLayoutGroup>() != null
-                || (original.selectOnDown == null && original.selectOnRight != null);
-            next = horizontal ? original.selectOnRight : original.selectOnDown;
-            if (original.mode == Navigation.Mode.Explicit && next != null && next != missions)
-            {
-                nextOriginal = next.navigation;
-                hasBackLink = nextOriginal.mode == Navigation.Mode.Explicit
-                    && (horizontal ? nextOriginal.selectOnLeft : nextOriginal.selectOnUp) == missions;
-            }
-        }
 
         internal void Refresh()
         {
+            if (Buttons == null)
+                return;
             var plugin = Plugin.Instance;
             int revision = plugin?.MainMenuSettingsRevision ?? 0;
             if (appliedRevision == revision)
                 return;
             appliedRevision = revision;
+            Buttons.SetVisible((plugin?.ShowContinueButton ?? true) && SavesGroup.Instance.Newest().HasValue,
+                plugin?.ShowLoadSaveButton ?? true);
+        }
+    }
 
-            bool showResume = (plugin?.ShowContinueButton ?? true) && SavesGroup.Instance.Newest().HasValue;
-            bool showLoad = plugin?.ShowLoadSaveButton ?? true;
+    internal sealed class MenuButtons
+    {
+        private readonly Button anchor;
+        private readonly Button firstButton;
+        private readonly Button secondButton;
+        private readonly Navigation original;
+        private readonly bool horizontal;
+        private readonly Selectable next;
+        private readonly Navigation nextOriginal;
+        private readonly bool hasBackLink;
+        private (bool First, bool Second)? visibility;
+
+        internal MenuButtons(Button anchor, Button firstButton, Button secondButton)
+        {
+            this.anchor = anchor;
+            this.firstButton = firstButton;
+            this.secondButton = secondButton;
+            original = anchor.navigation;
+            horizontal = anchor.transform.parent.GetComponent<HorizontalLayoutGroup>() != null
+                || (original.selectOnDown == null && original.selectOnRight != null);
+            next = horizontal ? original.selectOnRight : original.selectOnDown;
+            if (original.mode == Navigation.Mode.Explicit && next != null && next != anchor)
+            {
+                nextOriginal = next.navigation;
+                hasBackLink = nextOriginal.mode == Navigation.Mode.Explicit
+                    && (horizontal ? nextOriginal.selectOnLeft : nextOriginal.selectOnUp) == anchor;
+            }
+        }
+
+        internal void SetVisible(bool showFirst, bool showSecond)
+        {
+            if (visibility == (showFirst, showSecond))
+                return;
+
             var eventSystem = EventSystem.current;
             var selected = eventSystem != null ? eventSystem.currentSelectedGameObject : null;
-            resume.gameObject.SetActive(showResume);
-            load.gameObject.SetActive(showLoad);
+            firstButton.gameObject.SetActive(showFirst);
+            secondButton.gameObject.SetActive(showSecond);
 
             if (original.mode == Navigation.Mode.Explicit)
             {
-                if (showResume)
-                    SetLinks(resume, original, horizontal, missions, showLoad ? load : next);
-                if (showLoad)
-                    SetLinks(load, original, horizontal, showResume ? resume : missions, next);
+                if (showFirst)
+                    SetLinks(firstButton, original, horizontal, anchor, showSecond ? secondButton : next);
+                if (showSecond)
+                    SetLinks(secondButton, original, horizontal, showFirst ? firstButton : anchor, next);
 
                 var navigation = original;
-                Selectable first = showResume ? resume : showLoad ? load : next;
+                Selectable first = showFirst ? firstButton : showSecond ? secondButton : next;
                 if (horizontal)
                     navigation.selectOnRight = first;
                 else
                     navigation.selectOnDown = first;
-                missions.navigation = navigation;
+                anchor.navigation = navigation;
                 if (hasBackLink && next != null)
                 {
                     var back = nextOriginal;
-                    Selectable last = showLoad ? load : showResume ? resume : missions;
+                    Selectable last = showSecond ? secondButton : showFirst ? firstButton : anchor;
                     if (horizontal)
                         back.selectOnLeft = last;
                     else
@@ -94,8 +104,9 @@ internal static class SaveMenuPatches
                 }
             }
 
-            if ((!showResume && selected == resume.gameObject) || (!showLoad && selected == load.gameObject))
-                (showResume ? resume : showLoad ? load : missions).Select();
+            if ((!showFirst && selected == firstButton.gameObject) || (!showSecond && selected == secondButton.gameObject))
+                (showFirst ? firstButton : showSecond ? secondButton : anchor).Select();
+            visibility = (showFirst, showSecond);
         }
     }
     private sealed class OpenRequest
@@ -123,7 +134,7 @@ internal static class SaveMenuPatches
             {
                 try
                 {
-                    existing.Buttons?.Refresh();
+                    existing.Refresh();
                 }
                 catch (Exception ex)
                 {
@@ -161,12 +172,12 @@ internal static class SaveMenuPatches
                     if (!continuing)
                         Open(__instance);
                 });
-                var buttons = new MenuButtons(missions, resume, load);
-                buttons.Refresh();
-                state.Buttons = buttons;
+                state.Buttons = new MenuButtons(missions, resume, load);
+                state.Refresh();
             }
             catch (Exception ex)
             {
+                state.Buttons = null;
                 if (resume != null)
                     UnityEngine.Object.Destroy(resume.gameObject);
                 if (load != null)

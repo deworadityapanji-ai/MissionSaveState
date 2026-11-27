@@ -20,6 +20,19 @@ After the main menu finishes loading, a one-time migration scans the default `Mi
 
 The `Main Menu` config section controls the Continue and Load Save shortcuts. Changes are applied on the next main-menu update. Test all four visibility combinations with a controller or keyboard and check that focus moves to a visible button when its current button is hidden.
 
+### Quick Load
+
+Quick Load uses the newest matching mission JSON by write time in the Saves group. It compares mission titles after stripping save timestamps, collision numbers, and migration suffixes. It applies the game's filename character rules and compares case-insensitively. Original missions and saves made from a reloaded save share the same base title. Missions with identical normalized titles share a save history.
+
+F9 and the pause button share confirmation, availability checks, and the restart path. Quick Load uses the native restart eligibility rule, including hosted auto-start sessions. A win or loss still permits a reload. A pending save write or the save cooldown blocks it. The transition reads the chosen save before stopping the current mission and uses the same loading screen, shutdown sequence, and offline host startup as Restart Mission. The loaded Saves-group key is carried into normal sidecar restoration. SaveOnExit skips the transition.
+
+- Create two saves for the current mission and a newer save for a different mission. Use **F9** and the pause button. Check that both select the newest save for the current mission. Repeat while playing from a migrated save and after victory or defeat.
+- Enable `ConfirmQuickLoad` and rebind the shortcut. Verify the prompt shows the new shortcut, expires after three seconds, and can be confirmed with either the shortcut or the pause button.
+- Press F9 during a save or its cooldown, with no matching save, and as a multiplayer client. Check the corresponding feedback. With an unreadable matching save, check that the active mission stays running.
+- With `SaveOnExit` enabled, look for `Quick loading mission save '<name>'.` and `Found sidecar v5 for '<name>'.` on a v5 reload. Check that the transition does not create a new save.
+
+### Save and resume checks
+
 - Launch the game with a legacy save and a regular User mission. Look for `Migrated mission save '<name>' to '<path>'.` or `Could not migrate mission save '<name>':`. Check that the legacy save appears in Saves, and the regular mission is still in User and All.
 - Save with **F10** and look for `Saved '<name>' to '<path>'.` with the path under `MissionSaves`. Return to the main menu. Use keyboard or controller navigation to reach **Load Save** and **Continue**.
 - Choose **Load Save** and look for `Opened the Saves mission tab.` Choose **Continue** with two saves, including a vanilla Domination save as the newest. Check that it starts directly on the default map and logs `Continuing mission save '<name>'.` followed by the sidecar load lines below. With an unreadable or multiplayer-only newest save, check the failure notification and the Saves tab fallback.
@@ -93,4 +106,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1
 
 Run `scripts/install.ps1` to install the Release build into the game's BepInEx plugins folder. The script refuses to install while Nuclear Option is running.
 
-Run `scripts/package.ps1` to build Release and generate `dist/MissionSaveState-0.6.4.zip`.
+Run `scripts/package.ps1` to build Release and generate `dist/MissionSaveState-0.7.0.zip`.

@@ -109,8 +109,9 @@ internal sealed class SavesGroup : MissionGroup
         return missions;
     }
 
-    internal MissionKey? Newest()
+    internal MissionKey? Newest(string sourceMissionName = null)
     {
+        string source = sourceMissionName == null ? null : NormalizeSourceName(sourceMissionName);
         MissionKey? newest = null;
         DateTime latest = DateTime.MinValue;
         foreach (var key in GetMissions())
@@ -118,6 +119,9 @@ internal sealed class SavesGroup : MissionGroup
             try
             {
                 if (!TryGetFilePath(key, out var path))
+                    continue;
+                if (source != null && !string.Equals(source, NormalizeSourceName(Path.GetFileNameWithoutExtension(path)),
+                        StringComparison.OrdinalIgnoreCase))
                     continue;
                 var written = File.GetLastWriteTimeUtc(path);
                 if (!newest.HasValue || written > latest
@@ -133,6 +137,19 @@ internal sealed class SavesGroup : MissionGroup
             }
         }
         return newest;
+    }
+
+    private static string NormalizeSourceName(string name)
+    {
+        string withoutMigration = MigratedSuffix.Replace(name, "");
+        string stem = SaveNameSuffix.Replace(withoutMigration, "");
+        if (stem == withoutMigration)
+            stem = name;
+        if (string.IsNullOrWhiteSpace(stem))
+            stem = MissionSaveLoad.UNTITLED_NAME;
+        // Snapshot names are sanitized as file names. Apply the same character rules to both sides.
+        FileUtils.CheckOsSafeName(ref stem);
+        return stem;
     }
 
     public override bool TryGetFilePath(MissionKey key, out string path)

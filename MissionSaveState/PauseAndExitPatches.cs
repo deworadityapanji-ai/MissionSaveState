@@ -5,44 +5,51 @@ using System.Runtime.CompilerServices;
 using HarmonyLib;
 using NuclearOption.Networking;
 using NuclearOption.UI;
-using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace MissionSaveState;
 
 internal static class PauseAndExitPatches
 {
-    private static readonly ConditionalWeakTable<LeaderboardMenu, PauseButton> Buttons =
-        new ConditionalWeakTable<LeaderboardMenu, PauseButton>();
+    private static readonly ConditionalWeakTable<LeaderboardMenu, PauseButtons> Buttons =
+        new ConditionalWeakTable<LeaderboardMenu, PauseButtons>();
 
     [HarmonyPatch(typeof(LeaderboardMenu), nameof(LeaderboardMenu.Open))]
     private static class OpenPause
     {
         private static void Postfix(LeaderboardMenu __instance, MenuMode mode)
         {
+            Button save = null;
+            Button quickLoad = null;
             try
             {
-                bool eligible = mode == MenuMode.Leaderboard && Plugin.Instance?.CanOfferSave() == true;
-                if (!Buttons.TryGetValue(__instance, out var binding) && eligible)
+                bool resumeMode = mode == MenuMode.Leaderboard;
+                if (!Buttons.TryGetValue(__instance, out var binding) && resumeMode)
                 {
                     var primary = (Button)AccessTools.DeclaredField(typeof(LeaderboardMenu), "primaryActionButton")
                         .GetValue(__instance);
-                    var save = SaveMenuPatches.Clone(primary, "Save Mission", primary.transform.GetSiblingIndex() + 1,
+                    int index = primary.transform.GetSiblingIndex() + 1;
+                    save = SaveMenuPatches.Clone(primary, "Save Mission", index,
                         () => Plugin.Instance?.RequestSave());
-                    binding = new PauseButton(primary, save);
+                    quickLoad = SaveMenuPatches.Clone(primary, "Quick Load", index + 1,
+                        () => Plugin.Instance?.RequestQuickLoad());
+                    binding = new PauseButtons(primary, save, quickLoad);
                     Buttons.Add(__instance, binding);
+                    save = quickLoad = null;
                 }
                 if (binding != null)
                 {
-                    binding.ResumeMode = mode == MenuMode.Leaderboard;
-                    binding.SetVisible(eligible);
-                    binding.SetInteractable(Plugin.Instance?.SaveInProgress != true);
+                    binding.ResumeMode = resumeMode;
+                    binding.Refresh();
                 }
             }
             catch (Exception ex)
             {
-                RestorePatches.Log?.LogWarning($"Could not add Save Mission to the pause menu: {ex}");
+                if (save != null)
+                    UnityEngine.Object.Destroy(save.gameObject);
+                if (quickLoad != null)
+                    UnityEngine.Object.Destroy(quickLoad.gameObject);
+                RestorePatches.Log?.LogWarning($"Could not add save and quick-load buttons to the pause menu: {ex}");
             }
         }
     }
@@ -56,88 +63,34 @@ internal static class PauseAndExitPatches
                 return;
             try
             {
-                binding.SetVisible(Plugin.Instance?.CanOfferSave() == true);
-                binding.SetInteractable(Plugin.Instance?.SaveInProgress != true);
+                binding.Refresh();
             }
             catch (Exception ex)
             {
                 binding.ResumeMode = false;
-                RestorePatches.Log?.LogWarning($"Could not update Save Mission in the pause menu: {ex}");
-                CampaignProgress.Try(RestorePatches.Log, "hide the unavailable Save Mission button", () => binding.SetVisible(false));
+                RestorePatches.Log?.LogWarning($"Could not update save and quick-load buttons in the pause menu: {ex}");
+                CampaignProgress.Try(RestorePatches.Log, "hide the unavailable pause buttons", binding.Refresh);
             }
         }
     }
 
-    private sealed class PauseButton
+    private sealed class PauseButtons
     {
-        private readonly Button primary;
         private readonly Button save;
-        private bool shown;
-        private Action restoreNavigation;
+        private readonly SaveMenuPatches.MenuButtons buttons;
         internal bool ResumeMode;
 
-        internal PauseButton(Button primary, Button save)
+        internal PauseButtons(Button primary, Button save, Button quickLoad)
         {
-            this.primary = primary;
             this.save = save;
-            save.gameObject.SetActive(false);
+            buttons = new SaveMenuPatches.MenuButtons(primary, save, quickLoad);
         }
 
-        internal void SetVisible(bool visible)
+        internal void Refresh()
         {
-            if (shown == visible)
-                return;
-            if (visible)
-                LinkNavigation();
-            else
-            {
-                if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == save.gameObject)
-                    primary.Select();
-                restoreNavigation?.Invoke();
-                restoreNavigation = null;
-            }
-            save.gameObject.SetActive(visible);
-            shown = visible;
-        }
-
-        internal void SetInteractable(bool interactable) => save.interactable = interactable;
-
-        private void LinkNavigation()
-        {
-            var original = primary.navigation;
-            if (original.mode != Navigation.Mode.Explicit)
-                return;
-            bool horizontal = primary.transform.parent.GetComponent<HorizontalLayoutGroup>() != null
-                || (original.selectOnDown == null && original.selectOnRight != null);
-            var next = horizontal ? original.selectOnRight : original.selectOnDown;
-            SaveMenuPatches.SetLinks(save, original, horizontal, primary, next);
-
-            var updated = original;
-            if (horizontal)
-                updated.selectOnRight = save;
-            else
-                updated.selectOnDown = save;
-            restoreNavigation = () => primary.navigation = original;
-            primary.navigation = updated;
-
-            if (next == null || next == primary || next.navigation.mode != Navigation.Mode.Explicit)
-                return;
-            var previous = next.navigation;
-            var linked = previous;
-            if (horizontal && previous.selectOnLeft == primary)
-                linked.selectOnLeft = save;
-            else if (!horizontal && previous.selectOnUp == primary)
-                linked.selectOnUp = save;
-            else
-                return;
-
-            restoreNavigation = () =>
-            {
-                primary.navigation = original;
-                if (next != null)
-                    next.navigation = previous;
-            };
-            next.navigation = linked;
+            var plugin = Plugin.Instance;
+            buttons.SetVisible(ResumeMode && plugin?.CanOfferSave() == true, ResumeMode && plugin?.CanOfferQuickLoad() == true);
+            save.interactable = plugin?.SaveInProgress != true;
         }
     }
 
