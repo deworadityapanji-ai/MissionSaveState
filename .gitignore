@@ -1,0 +1,9 @@
+bin/
+obj/
+*.dll
+*.pdb
+.vs/
+.claude/
+*.user
+MissionSaveState/GameDir.local.targets
+dist/

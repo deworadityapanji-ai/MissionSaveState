@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <Import Project="GameDir.targets" />
+
+    <PropertyGroup>
+        <TargetFramework>net472</TargetFramework>
+        <AssemblyName>MissionSaveState</AssemblyName>
+        <Product>MissionSaveState</Product>
+        <Version>0.6.3</Version>
+        <LangVersion>latest</LangVersion>
+        <RootNamespace>MissionSaveState</RootNamespace>
+        <BepInExPluginGuid>com.personal.missionsavestate</BepInExPluginGuid>
+        <BepInExPluginName>Mission Save State</BepInExPluginName>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="BepInEx.Analyzers" Version="1.*" PrivateAssets="all"/>
+        <PackageReference Include="BepInEx.Core" Version="5.*"/>
+        <PackageReference Include="BepInEx.PluginInfoProps" Version="2.*"/>
+        <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.2" PrivateAssets="all"/>
+    </ItemGroup>
+
+    <!-- Private=false: game assemblies are never copied next to this plugin. -->
+    <ItemGroup>
+      <Reference Include="Assembly-CSharp"><HintPath>$(GameDir)\NuclearOption_Data\Managed\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="Mirage"><HintPath>$(GameDir)\NuclearOption_Data\Managed\Mirage.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="Newtonsoft.Json"><HintPath>$(GameDir)\NuclearOption_Data\Managed\Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="UniTask"><HintPath>$(GameDir)\NuclearOption_Data\Managed\UniTask.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="UnityEngine"><HintPath>$(GameDir)\NuclearOption_Data\Managed\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="UnityEngine.AudioModule"><HintPath>$(GameDir)\NuclearOption_Data\Managed\UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="UnityEngine.CoreModule"><HintPath>$(GameDir)\NuclearOption_Data\Managed\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="UnityEngine.ImageConversionModule"><HintPath>$(GameDir)\NuclearOption_Data\Managed\UnityEngine.ImageConversionModule.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(GameDir)\NuclearOption_Data\Managed\UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="UnityEngine.JSONSerializeModule"><HintPath>$(GameDir)\NuclearOption_Data\Managed\UnityEngine.JSONSerializeModule.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(GameDir)\NuclearOption_Data\Managed\UnityEngine.PhysicsModule.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(GameDir)\NuclearOption_Data\Managed\UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="UnityEngine.UI"><HintPath>$(GameDir)\NuclearOption_Data\Managed\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="UnityEngine.UIModule"><HintPath>$(GameDir)\NuclearOption_Data\Managed\UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="Unity.TextMeshPro"><HintPath>$(GameDir)\NuclearOption_Data\Managed\Unity.TextMeshPro.dll</HintPath><Private>false</Private></Reference>
+    </ItemGroup>
+</Project>

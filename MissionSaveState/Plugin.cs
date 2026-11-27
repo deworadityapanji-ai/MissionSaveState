@@ -1,0 +1,216 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading.Tasks;
+using BepInEx;
+using BepInEx.Configuration;
+using HarmonyLib;
+using NuclearOption.Networking;
+using NuclearOption.SavedMission;
+using UnityEngine;
+
+namespace MissionSaveState;
+
+[BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
+public sealed class Plugin : BaseUnityPlugin
+{
+    internal static Plugin Instance { get; private set; }
+    private ConfigEntry<KeyboardShortcut> saveShortcut;
+    private ConfigEntry<bool> saveOnExit;
+    private ConfigEntry<bool> playSaveSound;
+    private ConfigEntry<int> maxSaves;
+    private SaveFeedback feedback;
+    private SaveRetention retention;
+    private Task<TimeSpan> pendingWrite;
+    private PreparedSave pendingSave;
+    private Stopwatch pendingTimer;
+    private int pendingLimit;
+    private Mission exitAttempt;
+    private bool saving;
+    private float nextSaveAt;
+
+    private void Awake()
+    {
+        saveShortcut = Config.Bind("General", "SaveShortcut",
+            new KeyboardShortcut(KeyCode.F10), "Save the current mission to the Saves tab.");
+        saveOnExit = Config.Bind("General", "SaveOnExit", false,
+            "Save before leaving or restarting an ongoing mission as the host, or before closing the game.");
+        playSaveSound = Config.Bind("General", "PlaySaveSound", true,
+            "Play the game's rank-up chime after a successful save.");
+        maxSaves = Config.Bind("General", "MaxSaves", 0, new ConfigDescription(
+            "Keep at most this many mission saves. Old saves are deleted after a successful save. 0 keeps all saves.",
+            new AcceptableValueRange<int>(0, 999)));
+        Instance = this;
+        RestorePatches.Log = Logger;
+        feedback = new SaveFeedback(gameObject, Logger);
+        retention = new SaveRetention(Logger);
+        new Harmony(MyPluginInfo.PLUGIN_GUID).PatchAll();
+        Application.wantsToQuit += BeforeApplicationQuit;
+        Logger.LogInfo($"Mission Save State {MyPluginInfo.PLUGIN_VERSION} beta loaded.");
+    }
+
+    private void Update()
+    {
+        if (exitAttempt != null && !ReferenceEquals(exitAttempt, MissionManager.CurrentMission))
+            exitAttempt = null;
+        CampaignRestorePatches.WarnPendingAmmo();
+        UnitContinuityPatches.WarnPending();
+        if (pendingWrite?.IsCompleted == true)
+            CompleteWrite();
+        if (saveShortcut.Value.IsDown())
+            RequestSave();
+    }
+
+    private void OnGUI() => feedback?.Draw();
+
+    private void OnDestroy()
+    {
+        Application.wantsToQuit -= BeforeApplicationQuit;
+        if (Instance == this)
+            Instance = null;
+    }
+
+    private static string UnavailableReason()
+    {
+        if (NetworkManagerNuclearOption.IsLoadingScene)
+            return "Wait until the mission finishes loading.";
+        var mode = GameManager.gameState;
+        if (mode != GameState.SinglePlayer && mode != GameState.Multiplayer)
+            return "No mission is running.";
+        if (mode == GameState.Multiplayer && NetworkManagerNuclearOption.IsLoaded
+            && !NetworkManagerNuclearOption.i.Server.Active)
+            return "Only the multiplayer host can save.";
+        if (GameManager.gameResolution != GameResolution.Ongoing)
+            return "The mission has ended.";
+        if (MissionManager.CurrentMission == null || !MissionManager.IsRunning || MissionManager.Runner == null)
+            return "No mission is running.";
+        var manager = NetworkSceneSingleton<MissionManager>.i;
+        if (GameManager.IsHeadless || manager == null || !manager.IsServer || !manager.IsHost
+            || !NetworkManagerNuclearOption.IsLoaded || !NetworkManagerNuclearOption.i.Server.Active)
+            return "Saving requires single-player or the multiplayer host.";
+        return null;
+    }
+
+    internal bool CanOfferSave() => !ReferenceEquals(exitAttempt, MissionManager.CurrentMission)
+        && UnavailableReason() == null;
+    internal bool SaveInProgress => saving;
+
+    internal void NotifyContinueFailure(string reason) => feedback.Show($"Could not continue: {reason}", overlay: true);
+    internal void NotifySaveMissing() => feedback.Show("This save is no longer on disk.", overlay: true);
+    internal void ResumeSaveRetention() => retention.Schedule(SavesGroup.Root, keepFolder: null, maxSaves.Value);
+
+    internal void RequestSave()
+    {
+        try
+        {
+            if (saving || Time.realtimeSinceStartup < nextSaveAt)
+                return;
+            nextSaveAt = Time.realtimeSinceStartup + 2f;
+            string reason = UnavailableReason();
+            if (reason == null && ReferenceEquals(exitAttempt, MissionManager.CurrentMission))
+                reason = "The mission is closing.";
+            if (reason != null)
+            {
+                Logger.LogInfo($"Mission save unavailable: {reason}");
+                feedback.Show(reason);
+                return;
+            }
+
+            saving = true;
+            var timer = Stopwatch.StartNew();
+            var save = new Snapshot(Logger, MissionManager.CurrentMission).Prepare(timer);
+            int limit = maxSaves.Value;
+            var worker = retention;
+            pendingWrite = Task.Run(() => worker.Write(save, limit));
+            pendingSave = save;
+            pendingTimer = timer;
+            pendingLimit = limit;
+        }
+        catch (Exception ex)
+        {
+            saving = false;
+            Failed(ex, "Save");
+        }
+    }
+
+    internal void SaveBeforeExit()
+    {
+        try
+        {
+            // The worker only touches disk. Waiting here cannot depend on Unity's player loop.
+            if (pendingWrite != null)
+                CompleteWrite();
+            if (!saveOnExit.Value || saving || UnavailableReason() != null)
+                return;
+
+            var mission = MissionManager.CurrentMission;
+            if (ReferenceEquals(exitAttempt, mission))
+                return;
+            exitAttempt = mission;
+            saving = true;
+            try
+            {
+                var timer = Stopwatch.StartNew();
+                var save = new Snapshot(Logger, mission).Prepare(timer);
+                int limit = maxSaves.Value;
+                var disk = retention.Write(save, limit);
+                Succeeded(save, timer, disk, autosave: true, limit);
+            }
+            finally
+            {
+                saving = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            Failed(ex, "Save on exit", overlay: true);
+        }
+    }
+
+    private bool BeforeApplicationQuit()
+    {
+        SaveBeforeExit();
+        return true;
+    }
+
+    private void CompleteWrite()
+    {
+        try
+        {
+            var disk = pendingWrite.GetAwaiter().GetResult();
+            Succeeded(pendingSave, pendingTimer, disk, autosave: false, pendingLimit);
+        }
+        catch (Exception ex)
+        {
+            Failed(ex, "Save");
+        }
+        finally
+        {
+            pendingWrite = null;
+            pendingSave = null;
+            pendingTimer = null;
+            saving = false;
+            nextSaveAt = Time.realtimeSinceStartup + 2f;
+        }
+    }
+
+    private void Succeeded(PreparedSave save, Stopwatch timer, TimeSpan disk, bool autosave, int limit)
+    {
+        retention.Schedule(Path.GetDirectoryName(save.Folder), save.Folder, limit);
+        Logger.LogInfo(save.SidecarSummary);
+        Logger.LogInfo($"Saved '{save.Name}' to '{save.PathToMission}'. " +
+            $"{(autosave ? "Exit autosave" : "Manual save")} took {timer.Elapsed.TotalMilliseconds:F0} ms " +
+            $"(capture {save.CaptureTime.TotalMilliseconds:F0} ms, serialization {save.SerializeTime.TotalMilliseconds:F0} ms, " +
+            $"disk {disk.TotalMilliseconds:F0} ms). {save.CaptureSummary}");
+        feedback.Show($"Mission saved: {save.Name}", overlay: autosave, sound: playSaveSound.Value);
+    }
+
+    private void Failed(Exception ex, string action, bool overlay = false)
+    {
+        Logger.LogWarning($"{action} failed: {ex}");
+        string reason = ex is UnauthorizedAccessException ? "the save folder is not writable"
+            : ex is IOException ? "could not write the save files"
+            : "could not capture the mission";
+        feedback.Show($"Save failed: {reason}, see LogOutput.log.", overlay);
+    }
+}

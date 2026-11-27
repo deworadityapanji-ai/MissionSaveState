@@ -1,0 +1,252 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using BepInEx.Logging;
+using HarmonyLib;
+
+namespace MissionSaveState;
+
+internal sealed class UnitAmmo
+{
+    public string Definition { get; set; }
+    public List<WeaponRounds> Weapons { get; set; }
+    public List<CountermeasureRounds> Countermeasures { get; set; }
+    public float? SortieScore { get; set; }
+
+    internal bool HasData => Weapons.Count > 0 || Countermeasures.Count > 0 || SortieScore.HasValue;
+
+    internal sealed class WeaponRounds
+    {
+        public string Kind { get; set; }
+        public string Info { get; set; }
+        public int? Station { get; set; }
+        public int? Slot { get; set; }
+        public int? Hardpoint { get; set; }
+        public int? Ammo { get; set; }
+        public int? Loaded { get; set; }
+        public int? Magazines { get; set; }
+        public float? ReloadSeconds { get; set; }
+        public int? CurrentCell { get; set; }
+    }
+
+    internal sealed class CountermeasureRounds
+    {
+        public string Component { get; set; }
+        public int? Ammo { get; set; }
+    }
+
+    internal static UnitAmmo Capture(string name, Unit unit, ManualLogSource log)
+    {
+        var result = new UnitAmmo
+        {
+            Definition = unit.definition.jsonKey,
+            Weapons = new List<WeaponRounds>(),
+            Countermeasures = new List<CountermeasureRounds>()
+        };
+        var seen = new HashSet<Weapon>();
+        for (int station = 0; station < unit.weaponStations.Count; station++)
+        for (int slot = 0; slot < unit.weaponStations[station].Weapons.Count; slot++)
+        {
+            var weapon = unit.weaponStations[station].Weapons[slot];
+            if (!(weapon is Gun || weapon is MountedMissile || weapon is MissileLauncher)
+                || weapon == null || !seen.Add(weapon))
+                continue;
+            CampaignProgress.Try(log, $"capture '{name}' weapon {station}/{slot}", () =>
+            {
+                var rounds = new WeaponRounds
+                {
+                    Kind = weapon.GetType().Name, Info = weapon.info?.name, Station = station, Slot = slot,
+                    Hardpoint = HardpointOf(weapon)?.HardpointIndex, Ammo = weapon.ammo
+                };
+                result.Weapons.Add(rounds);
+                if (weapon is Gun gun)
+                {
+                    CampaignProgress.Try(log, $"capture '{name}' gun magazine", () =>
+                    {
+                        rounds.Loaded = gun.GetAmmoLoaded();
+                        rounds.Magazines = Read<int>(gun, "magazines");
+                        rounds.ReloadSeconds = Math.Max(0f, Read<float>(gun, "timeUntilReload"));
+                    });
+                }
+                else if (weapon is MissileLauncher launcher)
+                    CampaignProgress.Try(log, $"capture '{name}' launcher cell", () => rounds.CurrentCell = Read<int>(launcher, "currentCell"));
+            });
+        }
+        if (unit is Aircraft aircraft)
+        {
+            result.SortieScore = aircraft.sortieScore;
+            CampaignProgress.Try(log, $"capture '{name}' countermeasures", () =>
+            {
+                foreach (var counter in CountermeasuresOf(aircraft))
+                    CampaignProgress.Try(log, $"capture '{name}' countermeasure", () => result.Countermeasures.Add(
+                        new CountermeasureRounds { Component = CountermeasureKey(counter, aircraft), Ammo = counter.ammo }));
+            });
+        }
+        return result;
+    }
+
+    internal bool Apply(string name, Unit unit, ManualLogSource log)
+    {
+        if (Definition != null && Definition != unit.definition?.jsonKey)
+            throw new InvalidOperationException("The unit definition does not match.");
+
+        var stations = new HashSet<WeaponStation>();
+        var seen = new HashSet<Weapon>();
+        if (Weapons != null)
+        {
+            foreach (var rounds in Weapons)
+            {
+                CampaignProgress.Try(log, $"restore '{name}' weapon {rounds?.Station}/{rounds?.Slot}", () =>
+                {
+                    var (station, weapon) = FindWeapon(unit, rounds);
+                    if (!seen.Add(weapon))
+                        throw new InvalidOperationException("Duplicate weapon entry.");
+                    RestoreWeapon(weapon, rounds);
+                    stations.Add(station);
+                    if (weapon is MissileLauncher launcher && rounds.CurrentCell.HasValue)
+                        CampaignProgress.Try(log, $"restore '{name}' launcher cell", () =>
+                            RestoreLauncherCell(launcher, rounds.CurrentCell.Value));
+                });
+            }
+        }
+        foreach (var station in stations)
+        {
+            CampaignProgress.Try(log, $"refresh '{name}' station {station.Number}", () =>
+            {
+                station.AccountAmmo();
+                station.Reloading = station.Weapons.Any(weapon => weapon != null &&
+                    (weapon is Gun && weapon.GetReloadProgress() > 0f || weapon is MissileLauncher && weapon.ammo == 0));
+                station.Updated();
+                if (unit.IsServer)
+                    unit.RpcSyncAmmoCount(station.Number, station.Ammo);
+            });
+        }
+        if (!(unit is Aircraft aircraft))
+            return stations.Count > 0;
+        bool applied = CampaignProgress.ApplyFloat(log, $"'{name}' sortie score", SortieScore,
+            value => aircraft.NetworksortieScore = value);
+        if (Countermeasures == null || Countermeasures.Count == 0)
+            return applied || stations.Count > 0;
+        int counters = 0;
+        CampaignProgress.Try(log, $"restore '{name}' countermeasure counts", () =>
+            RestoreCountermeasures(name, aircraft, log, () => counters++));
+        return applied || stations.Count > 0 || counters > 0;
+    }
+
+    private static (WeaponStation Station, Weapon Weapon) FindWeapon(Unit unit, WeaponRounds rounds)
+    {
+        if (rounds == null || !rounds.Ammo.HasValue)
+            throw new InvalidOperationException("Missing weapon record or count.");
+
+        bool Matches(Weapon weapon) => weapon != null && weapon.GetType().Name == rounds.Kind
+            && weapon.info?.name == rounds.Info && HardpointOf(weapon)?.HardpointIndex == rounds.Hardpoint;
+
+        if (rounds.Station >= 0 && rounds.Station < unit.weaponStations.Count)
+        {
+            var station = unit.weaponStations[rounds.Station.Value];
+            if (rounds.Slot >= 0 && rounds.Slot < station.Weapons.Count && Matches(station.Weapons[rounds.Slot.Value]))
+                return (station, station.Weapons[rounds.Slot.Value]);
+        }
+        if (rounds.Hardpoint >= 0)
+            return unit.weaponStations.SelectMany(station => station.Weapons.Where(Matches)
+                .Select(weapon => (station, weapon))).Single();
+        throw new InvalidOperationException("No matching weapon in the saved station and slot.");
+    }
+
+    private static void RestoreWeapon(Weapon weapon, WeaponRounds rounds)
+    {
+        int ammo = rounds.Ammo.Value;
+        if (ammo < 0 || ammo > weapon.GetFullAmmo())
+            throw new InvalidOperationException("Ammo is outside the mount's capacity.");
+        switch (weapon)
+        {
+            case MountedMissile mounted:
+                if (ammo == 0 && !Read<bool>(mounted, "fired"))
+                {
+                    AccessTools.Method(typeof(MountedMissile), "RemoveFromHardpoint").Invoke(mounted, null);
+                    Write(mounted, "fired", true);
+                    mounted.ammo = 0;
+                    mounted.gameObject.SetActive(false);
+                }
+                break;
+            case Gun gun:
+                if (!rounds.Loaded.HasValue || !rounds.Magazines.HasValue || !rounds.ReloadSeconds.HasValue)
+                    throw new InvalidOperationException("Gun magazine state is incomplete.");
+                int capacity = Read<int>(gun, "magazineCapacity");
+                int loaded = rounds.Loaded.Value;
+                int magazines = rounds.Magazines.Value;
+                float reload = rounds.ReloadSeconds.Value;
+                if (loaded < 0 || loaded > capacity || magazines < 0 || magazines > Read<int>(gun, "maxMagazines")
+                    || !CampaignProgress.IsFinite(reload) || reload < 0f)
+                    throw new InvalidOperationException("Invalid gun magazine state.");
+                var hardpoint = HardpointOf(gun);
+                if (hardpoint != null && ammo != gun.ammo)
+                    hardpoint.ModifyMass((ammo - gun.ammo) * gun.info.massPerRound);
+                Write(gun, "bulletsLoaded", loaded);
+                Write(gun, "magazines", magazines);
+                Write(gun, "timeUntilReload", reload);
+                gun.ammo = ammo;
+                if (reload > 0f)
+                    gun.enabled = true;
+                break;
+            case MissileLauncher launcher:
+                launcher.ammo = ammo;
+                break;
+            default:
+                throw new InvalidOperationException("Unsupported weapon type.");
+        }
+    }
+
+    private static void RestoreLauncherCell(MissileLauncher launcher, int cell)
+    {
+        var transforms = Read<UnityEngine.Transform[]>(launcher, "launchTransforms");
+        int lastCell = transforms.Length > 0 ? transforms.Length - 1
+            : Read<int>(launcher, "cellRows") * Read<int>(launcher, "cellColumns");
+        if (cell < 0 || cell > lastCell)
+            throw new InvalidOperationException("Launcher cell is outside the current layout.");
+        Write(launcher, "currentCell", cell);
+    }
+
+    private void RestoreCountermeasures(string name, Aircraft aircraft, ManualLogSource log, Action onApplied)
+    {
+        var ejectors = CountermeasuresOf(aircraft).ToLookup(counter => CountermeasureKey(counter, aircraft));
+        foreach (var record in Countermeasures)
+        {
+            CampaignProgress.Try(log, $"restore '{name}' countermeasure '{record?.Component}'", () =>
+            {
+                if (record?.Ammo == null)
+                    throw new InvalidOperationException("Missing countermeasure count.");
+                var ejector = ejectors[record.Component].Single();
+                int capacity = ejector is FlareEjector flare ? flare.GetMaxAmmo() : ((ChaffEjector)ejector).GetMaxAmmo();
+                if (record.Ammo < 0 || (capacity >= 0 && record.Ammo > capacity))
+                    throw new InvalidOperationException("Countermeasure count is outside the ejector's capacity.");
+                ejector.ammo = record.Ammo.Value;
+                onApplied();
+            });
+        }
+        var manager = aircraft.countermeasureManager;
+        var stations = Read<IList>(manager, "countermeasureStations");
+        foreach (var station in stations)
+            CampaignProgress.Try(log, $"refresh '{name}' countermeasure station", () =>
+                AccessTools.Method(station.GetType(), "CountAmmo").Invoke(station, new object[] { aircraft }));
+        if (GameManager.IsLocalAircraft(aircraft) && manager.activeIndex < stations.Count)
+            manager.UpdateHUD();
+    }
+
+    private static IEnumerable<Countermeasure> CountermeasuresOf(Aircraft aircraft) =>
+        aircraft.GetComponentsInChildren<Countermeasure>(includeInactive: true)
+            .Where(counter => counter is FlareEjector || counter is ChaffEjector);
+
+    private static string CountermeasureKey(Countermeasure counter, Aircraft aircraft)
+    {
+        var path = new Stack<int>();
+        for (var transform = counter.transform; transform != aircraft.transform && transform != null; transform = transform.parent)
+            path.Push(transform.GetSiblingIndex());
+        return counter.GetType().Name + ":" + string.Join("/", path);
+    }
+
+    private static Hardpoint HardpointOf(Weapon weapon) => Read<Hardpoint>(weapon, "hardpoint");
+    private static T Read<T>(object target, string field) => (T)AccessTools.Field(target.GetType(), field).GetValue(target);
+    private static void Write(object target, string field, object value) => AccessTools.Field(target.GetType(), field).SetValue(target, value);
+}
