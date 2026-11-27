@@ -20,6 +20,8 @@ After the main menu finishes loading, a one-time migration scans the default `Mi
 
 The `Main Menu` config section controls the Continue and Load Save shortcuts. Changes are applied on the next main-menu update. Test all four visibility combinations with a controller or keyboard and check that focus moves to a visible button when its current button is hidden.
 
+The `Pause Menu` section controls the Save Mission and Quick Load buttons. Setting changes apply on the next pause-menu update, or when the menu opens. The shared button layout removes hidden buttons from navigation. Test all four combinations and verify F10 and F9 still work when both buttons are hidden.
+
 ### Quick Load
 
 Quick Load uses the newest matching mission JSON by write time in the Saves group. It compares mission titles after stripping save timestamps, collision numbers, and migration suffixes. It applies the game's filename character rules and compares case-insensitively. Original missions and saves made from a reloaded save share the same base title. Missions with identical normalized titles share a save history.
@@ -31,7 +33,16 @@ F9 and the pause button share confirmation, availability checks, and the restart
 - Press F9 during a save or its cooldown, with no matching save, and as a multiplayer client. Check the corresponding feedback. With an unreadable matching save, check that the active mission stays running.
 - With `SaveOnExit` enabled, look for `Quick loading mission save '<name>'.` and `Found sidecar v5 for '<name>'.` on a v5 reload. Check that the transition does not create a new save.
 
-### Save and resume checks
+### Camera view
+
+The optional `cameraView` field records the vanilla cockpit, chase, or orbit view while following the player's own aircraft. It includes chase and orbit zoom and orbit pan and tilt. Continue and the Saves tab use the sidecar field. Quick Load uses the live view from the press that starts loading, including when confirmation is enabled. Older sidecars still load without a stored camera view.
+
+The camera restore runs once, one frame after the saved local aircraft spawns and the game sets cockpit view. A camera change during that frame cancels the restore. Saves made with the map open or with an unsupported camera state omit the field. Third-party camera modes remain outside this feature. `General/RestoreCameraView` turns restoration off.
+
+- Save in chase or orbit, switch views, then start the save via **Continue** and the **Saves** tab. Check for `Restored camera view '<state>'.` and verify the external view's zoom. For orbit, also verify pan and tilt.
+- Quick-load the same save from a different view. Check that the live view wins. Repeat with no player aircraft in the save and with the camera setting off.
+
+### General save and resume checks
 
 - Launch the game with a legacy save and a regular User mission. Look for `Migrated mission save '<name>' to '<path>'.` or `Could not migrate mission save '<name>':`. Check that the legacy save appears in Saves, and the regular mission is still in User and All.
 - Save with **F10** and look for `Saved '<name>' to '<path>'.` with the path under `MissionSaves`. Return to the main menu. Use keyboard or controller navigation to reach **Load Save** and **Continue**.
@@ -106,4 +117,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1
 
 Run `scripts/install.ps1` to install the Release build into the game's BepInEx plugins folder. The script refuses to install while Nuclear Option is running.
 
-Run `scripts/package.ps1` to build Release and generate `dist/MissionSaveState-0.7.0.zip`.
+Run `scripts/package.ps1` to build Release and generate `dist/MissionSaveState-0.7.1.zip`.

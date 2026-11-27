@@ -5,7 +5,7 @@
         <TargetFramework>net472</TargetFramework>
         <AssemblyName>MissionSaveState</AssemblyName>
         <Product>MissionSaveState</Product>
-        <Version>0.7.0</Version>
+        <Version>0.7.1</Version>
         <LangVersion>latest</LangVersion>
         <RootNamespace>MissionSaveState</RootNamespace>
         <BepInExPluginGuid>com.personal.missionsavestate</BepInExPluginGuid>

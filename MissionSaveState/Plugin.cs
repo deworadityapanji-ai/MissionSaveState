@@ -22,7 +22,11 @@ public sealed partial class Plugin : BaseUnityPlugin
     private ConfigEntry<int> maxSaves;
     private ConfigEntry<bool> showContinueButton;
     private ConfigEntry<bool> showLoadSaveButton;
+    private ConfigEntry<bool> showPauseSaveButton;
+    private ConfigEntry<bool> showPauseQuickLoadButton;
+    private ConfigEntry<bool> restoreCameraView;
     private int mainMenuSettingsRevision;
+    private int pauseMenuSettingsRevision;
     private SaveFeedback feedback;
     private SaveRetention retention;
     private Task<TimeSpan> pendingWrite;
@@ -41,6 +45,8 @@ public sealed partial class Plugin : BaseUnityPlugin
             new KeyboardShortcut(KeyCode.F9), "Load the newest save of the current mission.");
         confirmQuickLoad = Config.Bind("General", "ConfirmQuickLoad", false,
             "Require a second press within three seconds before loading a save.");
+        restoreCameraView = Config.Bind("General", "RestoreCameraView", true,
+            "Restore your camera view when your saved aircraft spawns.");
         saveOnExit = Config.Bind("General", "SaveOnExit", false,
             "Save before leaving or restarting an ongoing mission as the host, or before closing the game.");
         playSaveSound = Config.Bind("General", "PlaySaveSound", true,
@@ -52,8 +58,14 @@ public sealed partial class Plugin : BaseUnityPlugin
             "Show the Continue button on the main menu. Saves stay available under Missions > Saves.");
         showLoadSaveButton = Config.Bind("Main Menu", "ShowLoadSaveButton", true,
             "Show the Load Save button on the main menu. Saves stay available under Missions > Saves.");
+        showPauseSaveButton = Config.Bind("Pause Menu", "ShowSaveButton", true,
+            "Show the Save Mission button in the pause menu. The save shortcut (F10 by default) still works.");
+        showPauseQuickLoadButton = Config.Bind("Pause Menu", "ShowQuickLoadButton", true,
+            "Show the Quick Load button in the pause menu. The quick-load shortcut (F9 by default) still works.");
         showContinueButton.SettingChanged += MainMenuSettingChanged;
         showLoadSaveButton.SettingChanged += MainMenuSettingChanged;
+        showPauseSaveButton.SettingChanged += PauseMenuSettingChanged;
+        showPauseQuickLoadButton.SettingChanged += PauseMenuSettingChanged;
         Instance = this;
         RestorePatches.Log = Logger;
         feedback = new SaveFeedback(gameObject, Logger);
@@ -89,6 +101,10 @@ public sealed partial class Plugin : BaseUnityPlugin
             showContinueButton.SettingChanged -= MainMenuSettingChanged;
         if (showLoadSaveButton != null)
             showLoadSaveButton.SettingChanged -= MainMenuSettingChanged;
+        if (showPauseSaveButton != null)
+            showPauseSaveButton.SettingChanged -= PauseMenuSettingChanged;
+        if (showPauseQuickLoadButton != null)
+            showPauseQuickLoadButton.SettingChanged -= PauseMenuSettingChanged;
         if (Instance == this)
             Instance = null;
     }
@@ -96,9 +112,16 @@ public sealed partial class Plugin : BaseUnityPlugin
     internal bool ShowContinueButton => showContinueButton.Value;
     internal bool ShowLoadSaveButton => showLoadSaveButton.Value;
     internal int MainMenuSettingsRevision => Volatile.Read(ref mainMenuSettingsRevision);
+    internal bool ShowPauseSaveButton => showPauseSaveButton.Value;
+    internal bool ShowPauseQuickLoadButton => showPauseQuickLoadButton.Value;
+    internal int PauseMenuSettingsRevision => Volatile.Read(ref pauseMenuSettingsRevision);
+    internal bool RestoreCameraView => restoreCameraView.Value;
 
     private void MainMenuSettingChanged(object sender, EventArgs args) =>
         Interlocked.Increment(ref mainMenuSettingsRevision);
+
+    private void PauseMenuSettingChanged(object sender, EventArgs args) =>
+        Interlocked.Increment(ref pauseMenuSettingsRevision);
 
     private static string UnavailableReason()
     {

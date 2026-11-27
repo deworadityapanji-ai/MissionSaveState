@@ -142,6 +142,7 @@ internal sealed class Snapshot
         copy.environment.timeOfDay = NetworkSceneSingleton<LevelInfo>.i.timeOfDay;
 
         var state = SaveState.Capture(original, saveName, sourceUnits, log);
+        state.CameraView = CameraViewProgress.Capture(log);
         try
         {
             state.Campaign = CampaignProgress.Capture(armedUnits, log);

@@ -75,7 +75,7 @@ public sealed partial class Plugin
             quickLoadInProgress = true;
             try
             {
-                await RestartFromSave(source, key.Value);
+                await RestartFromSave(source, key.Value, CameraViewProgress.Capture(Logger));
             }
             finally
             {
@@ -93,7 +93,7 @@ public sealed partial class Plugin
         }
     }
 
-    private async UniTask RestartFromSave(Mission source, MissionKey key)
+    private async UniTask RestartFromSave(Mission source, MissionKey key, CameraViewProgress liveView)
     {
         if (!SavesGroup.Instance.TryGetFilePath(key, out var missionPath))
             throw new FileNotFoundException("The selected save is no longer on disk.");
@@ -121,6 +121,7 @@ public sealed partial class Plugin
             await UniTask.Yield();
             if (network.Server.Active || network.Client.Active)
                 throw new InvalidOperationException("The current session could not be stopped.");
+            CameraRestorePatches.SetQuickLoadView(mission, liveView);
             MissionManager.SetMission(mission, checkIfSame: false);
             var start = network.StartHostAsync(new HostOptions(SocketType.Offline, GameState.SinglePlayer, mission.MapKey));
             screen.SetProgressRange(0.3f, 1f);

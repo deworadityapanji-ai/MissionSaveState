@@ -78,6 +78,9 @@ internal static class PauseAndExitPatches
     {
         private readonly Button save;
         private readonly SaveMenuPatches.MenuButtons buttons;
+        private int appliedRevision = -1;
+        private bool showSave;
+        private bool showQuickLoad;
         internal bool ResumeMode;
 
         internal PauseButtons(Button primary, Button save, Button quickLoad)
@@ -89,7 +92,15 @@ internal static class PauseAndExitPatches
         internal void Refresh()
         {
             var plugin = Plugin.Instance;
-            buttons.SetVisible(ResumeMode && plugin?.CanOfferSave() == true, ResumeMode && plugin?.CanOfferQuickLoad() == true);
+            int revision = plugin?.PauseMenuSettingsRevision ?? 0;
+            if (appliedRevision != revision)
+            {
+                appliedRevision = revision;
+                showSave = plugin?.ShowPauseSaveButton ?? true;
+                showQuickLoad = plugin?.ShowPauseQuickLoadButton ?? true;
+            }
+            buttons.SetVisible(ResumeMode && showSave && plugin?.CanOfferSave() == true,
+                ResumeMode && showQuickLoad && plugin?.CanOfferQuickLoad() == true);
             save.interactable = plugin?.SaveInProgress != true;
         }
     }

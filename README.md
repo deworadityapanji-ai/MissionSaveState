@@ -37,6 +37,9 @@ Change these with the F1 menu (if you have [ConfigurationManager](https://github
 | Max saves | 0 | 0 keeps every save. Set a number to delete the oldest saves automatically. |
 | Continue button | On | Shows Continue on the main menu. |
 | Load Save button | On | Shows Load Save on the main menu. |
+| Save Mission button | On | Shows Save Mission in the pause menu. F10 still works. |
+| Quick Load button | On | Shows Quick Load in the pause menu. F9 still works. |
+| Restore camera view | On | Keeps your cockpit or third-person view when your saved aircraft spawns. |
 
 Your saves are always available under **Missions > Saves**.
 
@@ -46,6 +49,7 @@ Your saves are always available under **Missions > Saves**.
 - ✅ Airbases, objectives, destroyed buildings
 - ✅ Your faction, rank, funds and ammo
 - ✅ Parked and carrier aircraft, hangars, convoys and ships on their routes
+- ✅ Your camera view (cockpit or third person)
 
 **Known minor issues:** fires and smoke don't come back after loading, missiles in flight may disappear, and AI pilots restart what they were doing.
 

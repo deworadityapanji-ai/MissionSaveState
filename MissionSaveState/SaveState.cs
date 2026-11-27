@@ -37,6 +37,8 @@ internal sealed class SaveState
     public CampaignProgress Campaign { get; set; }
     public UnitContinuity Continuity { get; set; }
     public List<HangarProgress> Hangars { get; set; }
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public CameraViewProgress CameraView { get; set; }
     [JsonIgnore] internal bool HangarRestoreStarted;
     [JsonIgnore] internal int HangarLinksRestored;
 
@@ -192,9 +194,11 @@ internal sealed class SaveState
         var campaign = json["campaign"];
         var continuity = json["continuity"];
         var hangars = json["hangars"];
+        var cameraView = json["cameraView"];
         json.Remove("campaign");
         json.Remove("continuity");
         json.Remove("hangars");
+        json.Remove("cameraView");
         var state = json.ToObject<SaveState>(JsonSerializer.Create(Settings));
         if (!(json["objectives"] is JObject) || !(json["destroyedUnits"] is JArray)
             || !(json["destroyedBuildings"] is JArray) || !(json["spawnedStatics"] is JArray)
@@ -210,6 +214,7 @@ internal sealed class SaveState
             state.Continuity = ReadOptional<UnitContinuity>(continuity, "unit continuity", log);
         if (version >= 4)
             state.Hangars = ReadOptional<List<HangarProgress>>(hangars, "hangar occupancy", log);
+        state.CameraView = ReadOptional<CameraViewProgress>(cameraView, "camera view", log);
         log.LogInfo($"Found sidecar v{version} for '{mission.Name}'.");
         return state;
     }
