@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using BepInEx;
 using BepInEx.Configuration;
@@ -19,6 +20,9 @@ public sealed class Plugin : BaseUnityPlugin
     private ConfigEntry<bool> saveOnExit;
     private ConfigEntry<bool> playSaveSound;
     private ConfigEntry<int> maxSaves;
+    private ConfigEntry<bool> showContinueButton;
+    private ConfigEntry<bool> showLoadSaveButton;
+    private int mainMenuSettingsRevision;
     private SaveFeedback feedback;
     private SaveRetention retention;
     private Task<TimeSpan> pendingWrite;
@@ -40,6 +44,12 @@ public sealed class Plugin : BaseUnityPlugin
         maxSaves = Config.Bind("General", "MaxSaves", 0, new ConfigDescription(
             "Keep at most this many mission saves. Old saves are deleted after a successful save. 0 keeps all saves.",
             new AcceptableValueRange<int>(0, 999)));
+        showContinueButton = Config.Bind("Main Menu", "ShowContinueButton", true,
+            "Show the Continue button on the main menu. Saves stay available under Missions > Saves.");
+        showLoadSaveButton = Config.Bind("Main Menu", "ShowLoadSaveButton", true,
+            "Show the Load Save button on the main menu. Saves stay available under Missions > Saves.");
+        showContinueButton.SettingChanged += MainMenuSettingChanged;
+        showLoadSaveButton.SettingChanged += MainMenuSettingChanged;
         Instance = this;
         RestorePatches.Log = Logger;
         feedback = new SaveFeedback(gameObject, Logger);
@@ -66,9 +76,20 @@ public sealed class Plugin : BaseUnityPlugin
     private void OnDestroy()
     {
         Application.wantsToQuit -= BeforeApplicationQuit;
+        if (showContinueButton != null)
+            showContinueButton.SettingChanged -= MainMenuSettingChanged;
+        if (showLoadSaveButton != null)
+            showLoadSaveButton.SettingChanged -= MainMenuSettingChanged;
         if (Instance == this)
             Instance = null;
     }
+
+    internal bool ShowContinueButton => showContinueButton.Value;
+    internal bool ShowLoadSaveButton => showLoadSaveButton.Value;
+    internal int MainMenuSettingsRevision => Volatile.Read(ref mainMenuSettingsRevision);
+
+    private void MainMenuSettingChanged(object sender, EventArgs args) =>
+        Interlocked.Increment(ref mainMenuSettingsRevision);
 
     private static string UnavailableReason()
     {

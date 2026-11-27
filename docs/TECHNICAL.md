@@ -18,6 +18,8 @@ After the main menu finishes loading, a one-time migration scans the default `Mi
 
 ### Menu and migration checks
 
+The `Main Menu` config section controls the Continue and Load Save shortcuts. Changes are applied on the next main-menu update. Test all four visibility combinations with a controller or keyboard and check that focus moves to a visible button when its current button is hidden.
+
 - Launch the game with a legacy save and a regular User mission. Look for `Migrated mission save '<name>' to '<path>'.` or `Could not migrate mission save '<name>':`. Check that the legacy save appears in Saves, and the regular mission is still in User and All.
 - Save with **F10** and look for `Saved '<name>' to '<path>'.` with the path under `MissionSaves`. Return to the main menu. Use keyboard or controller navigation to reach **Load Save** and **Continue**.
 - Choose **Load Save** and look for `Opened the Saves mission tab.` Choose **Continue** with two saves, including a vanilla Domination save as the newest. Check that it starts directly on the default map and logs `Continuing mission save '<name>'.` followed by the sidecar load lines below. With an unreadable or multiplayer-only newest save, check the failure notification and the Saves tab fallback.
@@ -91,4 +93,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1
 
 Run `scripts/install.ps1` to install the Release build into the game's BepInEx plugins folder. The script refuses to install while Nuclear Option is running.
 
-Run `scripts/package.ps1` to build Release and generate `dist/MissionSaveState-0.6.3.zip`.
+Run `scripts/package.ps1` to build Release and generate `dist/MissionSaveState-0.6.4.zip`.

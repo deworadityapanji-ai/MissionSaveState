@@ -10,6 +10,7 @@ using NuclearOption.Networking;
 using NuclearOption.SavedMission;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using NuclearOption.SceneLoading;
@@ -18,7 +19,85 @@ namespace MissionSaveState;
 
 internal static class SaveMenuPatches
 {
-    private sealed class MenuState { }
+    private sealed class MenuState
+    {
+        internal MenuButtons Buttons;
+    }
+
+    private sealed class MenuButtons
+    {
+        private readonly Button missions;
+        private readonly Button resume;
+        private readonly Button load;
+        private readonly Navigation original;
+        private readonly bool horizontal;
+        private readonly Selectable next;
+        private readonly Navigation nextOriginal;
+        private readonly bool hasBackLink;
+        private int appliedRevision = -1;
+
+        internal MenuButtons(Button missions, Button resume, Button load)
+        {
+            this.missions = missions;
+            this.resume = resume;
+            this.load = load;
+            original = missions.navigation;
+            horizontal = missions.transform.parent.GetComponent<HorizontalLayoutGroup>() != null
+                || (original.selectOnDown == null && original.selectOnRight != null);
+            next = horizontal ? original.selectOnRight : original.selectOnDown;
+            if (original.mode == Navigation.Mode.Explicit && next != null && next != missions)
+            {
+                nextOriginal = next.navigation;
+                hasBackLink = nextOriginal.mode == Navigation.Mode.Explicit
+                    && (horizontal ? nextOriginal.selectOnLeft : nextOriginal.selectOnUp) == missions;
+            }
+        }
+
+        internal void Refresh()
+        {
+            var plugin = Plugin.Instance;
+            int revision = plugin?.MainMenuSettingsRevision ?? 0;
+            if (appliedRevision == revision)
+                return;
+            appliedRevision = revision;
+
+            bool showResume = (plugin?.ShowContinueButton ?? true) && SavesGroup.Instance.Newest().HasValue;
+            bool showLoad = plugin?.ShowLoadSaveButton ?? true;
+            var eventSystem = EventSystem.current;
+            var selected = eventSystem != null ? eventSystem.currentSelectedGameObject : null;
+            resume.gameObject.SetActive(showResume);
+            load.gameObject.SetActive(showLoad);
+
+            if (original.mode == Navigation.Mode.Explicit)
+            {
+                if (showResume)
+                    SetLinks(resume, original, horizontal, missions, showLoad ? load : next);
+                if (showLoad)
+                    SetLinks(load, original, horizontal, showResume ? resume : missions, next);
+
+                var navigation = original;
+                Selectable first = showResume ? resume : showLoad ? load : next;
+                if (horizontal)
+                    navigation.selectOnRight = first;
+                else
+                    navigation.selectOnDown = first;
+                missions.navigation = navigation;
+                if (hasBackLink && next != null)
+                {
+                    var back = nextOriginal;
+                    Selectable last = showLoad ? load : showResume ? resume : missions;
+                    if (horizontal)
+                        back.selectOnLeft = last;
+                    else
+                        back.selectOnUp = last;
+                    next.navigation = back;
+                }
+            }
+
+            if ((!showResume && selected == resume.gameObject) || (!showLoad && selected == load.gameObject))
+                (showResume ? resume : showLoad ? load : missions).Select();
+        }
+    }
     private sealed class OpenRequest
     {
         internal MissionKey? Selection;
@@ -37,10 +116,24 @@ internal static class SaveMenuPatches
         private static void Postfix(MainMenu __instance)
         {
             if (MainMenu.State != MainMenu.LoadingState.Loaded || GameManager.gameState != GameState.Menu
-                || DedicatedServerManager.AutoRun || Menus.TryGetValue(__instance, out _))
+                || DedicatedServerManager.AutoRun)
                 return;
 
-            Menus.Add(__instance, new MenuState());
+            if (Menus.TryGetValue(__instance, out var existing))
+            {
+                try
+                {
+                    existing.Buttons?.Refresh();
+                }
+                catch (Exception ex)
+                {
+                    RestorePatches.Log?.LogWarning($"Could not update main-menu save buttons: {ex}");
+                }
+                return;
+            }
+
+            var state = new MenuState();
+            Menus.Add(__instance, state);
             Button load = null;
             Button resume = null;
             try
@@ -68,9 +161,9 @@ internal static class SaveMenuPatches
                     if (!continuing)
                         Open(__instance);
                 });
-                resume.gameObject.SetActive(SavesGroup.Instance.Newest().HasValue);
-                if (missions.navigation.mode == Navigation.Mode.Explicit)
-                    LinkExplicitNavigation(missions, resume, load);
+                var buttons = new MenuButtons(missions, resume, load);
+                buttons.Refresh();
+                state.Buttons = buttons;
             }
             catch (Exception ex)
             {
@@ -135,34 +228,6 @@ internal static class SaveMenuPatches
             UnityEngine.Object.Destroy(button.gameObject);
             throw;
         }
-    }
-
-    private static void LinkExplicitNavigation(Button missions, Button resume, Button load)
-    {
-        var original = missions.navigation;
-        bool horizontal = missions.transform.parent.GetComponent<HorizontalLayoutGroup>() != null
-            || (original.selectOnDown == null && original.selectOnRight != null);
-        var next = horizontal ? original.selectOnRight : original.selectOnDown;
-        bool showResume = resume.gameObject.activeSelf;
-        var first = showResume ? resume : load;
-
-        SetLinks(load, original, horizontal, showResume ? resume : missions, next);
-        if (showResume)
-            SetLinks(resume, original, horizontal, missions, load);
-        if (next != null && next != missions && next.navigation.mode == Navigation.Mode.Explicit)
-        {
-            var navigation = next.navigation;
-            if (horizontal && navigation.selectOnLeft == missions)
-                navigation.selectOnLeft = load;
-            if (!horizontal && navigation.selectOnUp == missions)
-                navigation.selectOnUp = load;
-            next.navigation = navigation;
-        }
-        if (horizontal)
-            original.selectOnRight = first;
-        else
-            original.selectOnDown = first;
-        missions.navigation = original;
     }
 
     internal static void SetLinks(Button button, Navigation navigation, bool horizontal,
