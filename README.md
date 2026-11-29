@@ -34,7 +34,7 @@ Change these with the F1 menu (if you have [ConfigurationManager](https://github
 | Confirm quick load | Off | Press twice within three seconds to load. |
 | Save on exit | Off | Saves automatically when you leave or restart a mission or close the game, unless the mission is already won or lost. |
 | Play save sound | On | Plays a chime when a save finishes. |
-| Max saves | 0 | 0 keeps every save. Set a number to delete the oldest saves automatically. |
+| Max saves | 10 | Keeps your 10 newest saves and deletes older ones automatically. Set 0 to keep every save. |
 | Continue button | On | Shows Continue on the main menu. |
 | Load Save button | On | Shows Load Save on the main menu. |
 | Save Mission button | On | Shows Save Mission in the pause menu. F10 still works. |

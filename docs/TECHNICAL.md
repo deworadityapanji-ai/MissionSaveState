@@ -117,4 +117,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1
 
 Run `scripts/install.ps1` to install the Release build into the game's BepInEx plugins folder. The script refuses to install while Nuclear Option is running.
 
-Run `scripts/package.ps1` to build Release and generate `dist/MissionSaveState-0.7.1.zip`.
+Run `scripts/package.ps1` to build Release and generate `dist/MissionSaveState-0.7.2.zip`.

@@ -51,7 +51,7 @@ public sealed partial class Plugin : BaseUnityPlugin
             "Save before leaving or restarting an ongoing mission as the host, or before closing the game.");
         playSaveSound = Config.Bind("General", "PlaySaveSound", true,
             "Play the game's rank-up chime after a successful save.");
-        maxSaves = Config.Bind("General", "MaxSaves", 0, new ConfigDescription(
+        maxSaves = Config.Bind("General", "MaxSaves", 10, new ConfigDescription(
             "Keep at most this many mission saves. Old saves are deleted after a successful save. 0 keeps all saves.",
             new AcceptableValueRange<int>(0, 999)));
         showContinueButton = Config.Bind("Main Menu", "ShowContinueButton", true,
