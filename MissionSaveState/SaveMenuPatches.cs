@@ -126,6 +126,14 @@ internal static class SaveMenuPatches
     {
         private static void Postfix(MainMenu __instance)
         {
+            try
+            {
+                Plugin.Instance?.EnsureHost();
+            }
+            catch (Exception ex)
+            {
+                RestorePatches.Log?.LogWarning($"Could not recreate the Mission Save State host: {ex}");
+            }
             if (MainMenu.State != MainMenu.LoadingState.Loaded || GameManager.gameState != GameState.Menu
                 || DedicatedServerManager.AutoRun)
                 return;

@@ -75,7 +75,7 @@ public sealed partial class Plugin
             quickLoadInProgress = true;
             try
             {
-                await RestartFromSave(source, key.Value, CameraViewProgress.Capture(Logger));
+                await RestartFromSave(source, key.Value, CameraViewProgress.Capture(log));
             }
             finally
             {
@@ -85,7 +85,7 @@ public sealed partial class Plugin
         catch (Exception ex)
         {
             quickLoadConfirmation = null;
-            Logger.LogWarning($"Quick load failed for '{key?.Name ?? "<unknown>"}': {ex}");
+            log.LogWarning($"Quick load failed for '{key?.Name ?? "<unknown>"}': {ex}");
             string reason = ex.Message.Split('\r', '\n')[0].Trim();
             if (string.IsNullOrEmpty(reason) || reason.Length > 140)
                 reason = "The save could not be loaded. See LogOutput.log.";
@@ -110,7 +110,7 @@ public sealed partial class Plugin
         bool playingFromEditor = GameManager.IsPlayingFromEditor;
         float previousScale = TimeScaleManager.Scale;
         var screen = LoadingScreen.GetLoadingScreen();
-        Logger.LogInfo($"Quick loading mission save '{key.Name}'.");
+        log.LogInfo($"Quick loading mission save '{key.Name}'.");
         // Mirror RestartMission after its file load. The live mission keeps its original LoadKey throughout.
         try
         {

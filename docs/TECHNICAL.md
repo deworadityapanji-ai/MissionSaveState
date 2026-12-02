@@ -2,6 +2,12 @@
 
 For modders, testers and anyone curious how saves work. Players only need the [README](../README.md).
 
+## Persistent host
+
+Frame updates, hotkeys, save completion, pending restore checks, confirmation expiry, feedback overlays, and paused feedback audio run on the hidden `MissionSaveState.Host` object with `DontDestroyOnLoad`. This keeps the mod running if a scene load destroys BepInEx's manager object. The plugin retains its managed state, logger, config subscriptions, and application quit handler until actual application shutdown. Only the host drives Update and OnGUI. The existing main-menu update patch recreates a lost host.
+
+Startup logs `Running from a persistent host object.` If the BepInEx component is destroyed, the log records `BepInEx manager object was destroyed; Mission Save State keeps running.`
+
 ## Save library
 
 The first launch with the mod moves eligible saves from the old User library to Saves. The game can also list played saves in Recent. User and All contain the regular mission library.
@@ -117,4 +123,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1
 
 Run `scripts/install.ps1` to install the Release build into the game's BepInEx plugins folder. The script refuses to install while Nuclear Option is running.
 
-Run `scripts/package.ps1` to build Release and generate `dist/MissionSaveState-0.7.2.zip`.
+Run `scripts/package.ps1` to build Release and generate `dist/MissionSaveState-0.7.3.zip`.

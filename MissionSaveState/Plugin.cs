@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using BepInEx;
 using BepInEx.Configuration;
+using BepInEx.Logging;
 using HarmonyLib;
 using NuclearOption.Networking;
 using NuclearOption.SavedMission;
@@ -16,6 +17,11 @@ namespace MissionSaveState;
 public sealed partial class Plugin : BaseUnityPlugin
 {
     internal static Plugin Instance { get; private set; }
+    private ManualLogSource log;
+    private PluginHost host;
+    private bool applicationQuitting;
+    private bool hostLossLogged;
+    private bool managerLossLogged;
     private ConfigEntry<KeyboardShortcut> saveShortcut;
     private ConfigEntry<bool> saveOnExit;
     private ConfigEntry<bool> playSaveSound;
@@ -39,6 +45,7 @@ public sealed partial class Plugin : BaseUnityPlugin
 
     private void Awake()
     {
+        log = Logger;
         saveShortcut = Config.Bind("General", "SaveShortcut",
             new KeyboardShortcut(KeyCode.F10), "Save the current mission to the Saves tab.");
         quickLoadShortcut = Config.Bind("General", "QuickLoadShortcut",
@@ -67,16 +74,20 @@ public sealed partial class Plugin : BaseUnityPlugin
         showPauseSaveButton.SettingChanged += PauseMenuSettingChanged;
         showPauseQuickLoadButton.SettingChanged += PauseMenuSettingChanged;
         Instance = this;
-        RestorePatches.Log = Logger;
-        feedback = new SaveFeedback(gameObject, Logger);
-        retention = new SaveRetention(Logger);
+        RestorePatches.Log = log;
+        retention = new SaveRetention(log);
+        EnsureHost();
         new Harmony(MyPluginInfo.PLUGIN_GUID).PatchAll();
         Application.wantsToQuit += BeforeApplicationQuit;
-        Logger.LogInfo($"Mission Save State {MyPluginInfo.PLUGIN_VERSION} beta loaded.");
+        Application.quitting += Shutdown;
+        log.LogInfo($"Mission Save State {MyPluginInfo.PLUGIN_VERSION} beta loaded.");
+        log.LogInfo("Running from a persistent host object.");
     }
 
-    private void Update()
+    internal void HostUpdate()
     {
+        if (applicationQuitting)
+            return;
         if (exitAttempt != null && !ReferenceEquals(exitAttempt, MissionManager.CurrentMission))
             exitAttempt = null;
         if (quickLoadConfirmation is { } confirmation && (Time.realtimeSinceStartup >= confirmation.ExpiresAt
@@ -92,11 +103,61 @@ public sealed partial class Plugin : BaseUnityPlugin
             RequestQuickLoad();
     }
 
-    private void OnGUI() => feedback?.Draw();
+    internal void HostOnGUI()
+    {
+        if (!applicationQuitting)
+            feedback?.Draw();
+    }
 
     private void OnDestroy()
     {
+        if (!applicationQuitting && !managerLossLogged)
+        {
+            managerLossLogged = true;
+            log?.LogInfo("BepInEx manager object was destroyed; Mission Save State keeps running.");
+        }
+    }
+
+    internal void EnsureHost()
+    {
+        if (applicationQuitting || host != null)
+            return;
+        var hostObject = new GameObject("MissionSaveState.Host");
+        try
+        {
+            UnityEngine.Object.DontDestroyOnLoad(hostObject);
+            hostObject.hideFlags = HideFlags.HideAndDontSave;
+            var createdHost = hostObject.AddComponent<PluginHost>();
+            createdHost.Initialize(this);
+            feedback = new SaveFeedback(hostObject, log);
+            host = createdHost;
+        }
+        catch
+        {
+            UnityEngine.Object.Destroy(hostObject);
+            throw;
+        }
+    }
+
+    internal void HostDestroyed(PluginHost destroyedHost)
+    {
+        if (!ReferenceEquals(host, destroyedHost))
+            return;
+        host = null;
+        if (!applicationQuitting && !hostLossLogged)
+        {
+            hostLossLogged = true;
+            log.LogWarning("The persistent Mission Save State host was destroyed. It will be recreated on the main menu.");
+        }
+    }
+
+    internal void Shutdown()
+    {
+        if (applicationQuitting)
+            return;
+        applicationQuitting = true;
         Application.wantsToQuit -= BeforeApplicationQuit;
+        Application.quitting -= Shutdown;
         if (showContinueButton != null)
             showContinueButton.SettingChanged -= MainMenuSettingChanged;
         if (showLoadSaveButton != null)
@@ -105,7 +166,7 @@ public sealed partial class Plugin : BaseUnityPlugin
             showPauseSaveButton.SettingChanged -= PauseMenuSettingChanged;
         if (showPauseQuickLoadButton != null)
             showPauseQuickLoadButton.SettingChanged -= PauseMenuSettingChanged;
-        if (Instance == this)
+        if (ReferenceEquals(Instance, this))
             Instance = null;
     }
 
@@ -166,14 +227,14 @@ public sealed partial class Plugin : BaseUnityPlugin
                 reason = "The mission is closing.";
             if (reason != null)
             {
-                Logger.LogInfo($"Mission save unavailable: {reason}");
+                log.LogInfo($"Mission save unavailable: {reason}");
                 feedback.Show(reason);
                 return;
             }
 
             saving = true;
             var timer = Stopwatch.StartNew();
-            var save = new Snapshot(Logger, MissionManager.CurrentMission).Prepare(timer);
+            var save = new Snapshot(log, MissionManager.CurrentMission).Prepare(timer);
             int limit = maxSaves.Value;
             var worker = retention;
             pendingWrite = Task.Run(() => worker.Write(save, limit));
@@ -209,7 +270,7 @@ public sealed partial class Plugin : BaseUnityPlugin
             try
             {
                 var timer = Stopwatch.StartNew();
-                var save = new Snapshot(Logger, mission).Prepare(timer);
+                var save = new Snapshot(log, mission).Prepare(timer);
                 int limit = maxSaves.Value;
                 var disk = retention.Write(save, limit);
                 Succeeded(save, timer, disk, autosave: true, limit);
@@ -255,8 +316,8 @@ public sealed partial class Plugin : BaseUnityPlugin
     private void Succeeded(PreparedSave save, Stopwatch timer, TimeSpan disk, bool autosave, int limit)
     {
         retention.Schedule(Path.GetDirectoryName(save.Folder), save.Folder, limit);
-        Logger.LogInfo(save.SidecarSummary);
-        Logger.LogInfo($"Saved '{save.Name}' to '{save.PathToMission}'. " +
+        log.LogInfo(save.SidecarSummary);
+        log.LogInfo($"Saved '{save.Name}' to '{save.PathToMission}'. " +
             $"{(autosave ? "Exit autosave" : "Manual save")} took {timer.Elapsed.TotalMilliseconds:F0} ms " +
             $"(capture {save.CaptureTime.TotalMilliseconds:F0} ms, serialization {save.SerializeTime.TotalMilliseconds:F0} ms, " +
             $"disk {disk.TotalMilliseconds:F0} ms). {save.CaptureSummary}");
@@ -265,7 +326,7 @@ public sealed partial class Plugin : BaseUnityPlugin
 
     private void Failed(Exception ex, string action, bool overlay = false)
     {
-        Logger.LogWarning($"{action} failed: {ex}");
+        log.LogWarning($"{action} failed: {ex}");
         string reason = ex is UnauthorizedAccessException ? "the save folder is not writable"
             : ex is IOException ? "could not write the save files"
             : "could not capture the mission";
