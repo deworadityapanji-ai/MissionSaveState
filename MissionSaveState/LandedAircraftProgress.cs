@@ -52,7 +52,7 @@ internal sealed class LandedAircraftProgress
             ParkedPilot = aircraft.pilots.Length > 0 && aircraft.pilots[0].currentState is PilotParkedState,
             Throttle = inputs.throttle,
             Brake = inputs.brake,
-            Velocity = new GlobalPosition(StoppedOrVelocity(aircraft.rb.velocity))
+            Velocity = new GlobalPosition(StoppedOrVelocity(aircraft.rb.linearVelocity))
         };
     }
 
@@ -61,7 +61,7 @@ internal sealed class LandedAircraftProgress
         Carrier = name;
         DeckPosition = new GlobalPosition(carrier.transform.InverseTransformPoint(aircraft.transform.position));
         DeckRotation = SavedRotation.From(Quaternion.Inverse(carrier.transform.rotation) * aircraft.transform.rotation);
-        var relativeVelocity = aircraft.rb.velocity - carrier.rb.GetPointVelocity(aircraft.transform.position);
+        var relativeVelocity = aircraft.rb.linearVelocity - carrier.rb.GetPointVelocity(aircraft.transform.position);
         Velocity = new GlobalPosition(carrier.transform.InverseTransformDirection(StoppedOrVelocity(relativeVelocity)));
     }
 
@@ -76,7 +76,7 @@ internal sealed class LandedAircraftProgress
     internal bool TryGetDeck(out Ship ship)
     {
         ship = null;
-        if (string.IsNullOrEmpty(Carrier) || !UnitRegistry.customIDLookup.TryGetValue(Carrier, out var unit))
+        if (string.IsNullOrEmpty(Carrier) || !UnitRegistry.TryGetUnit(Carrier, out var unit))
             return false;
         ship = unit as Ship;
         return ship != null && !ship.disabled && ship.rb != null;
@@ -120,7 +120,7 @@ internal sealed class DeckMotion
     internal static DeckMotion Capture(Ship ship) => new DeckMotion
     {
         Definition = ship.definition.jsonKey,
-        Velocity = new GlobalPosition(ship.rb.velocity),
+        Velocity = new GlobalPosition(ship.rb.linearVelocity),
         AngularVelocity = new GlobalPosition(ship.rb.angularVelocity)
     };
 }

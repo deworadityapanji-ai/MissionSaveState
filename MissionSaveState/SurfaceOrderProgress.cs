@@ -172,7 +172,7 @@ internal sealed class SurfaceOrderProgress
             CampaignProgress.Try(log, $"reissue '{name}' destination", () =>
             {
                 if (!string.IsNullOrEmpty(RequiredUnit)
-                    && (!UnitRegistry.customIDLookup.TryGetValue(RequiredUnit, out var target) || target == null
+                    && (!UnitRegistry.TryGetUnit(RequiredUnit, out var target) || target == null
                         || target.disabled && AllowDisabledTarget != true))
                     throw new InvalidOperationException($"Order target '{RequiredUnit}' is unavailable.");
                 UnitContinuity.CheckedVector(Destination.Value);

@@ -17,6 +17,8 @@ Long mission and need to stop? Press a key, quit, and come back tomorrow with th
 
 ## Install
 
+Mission Save State 0.8.0 supports Nuclear Option 0.35 (Unity 6).
+
 1. Install [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) for Nuclear Option if you don't have it yet.
 2. Close the game and extract the release ZIP into your Nuclear Option folder.
 3. Start the game. **Continue** and **Load Save** now appear on the main menu.

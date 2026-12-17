@@ -14,8 +14,8 @@ internal sealed class DetachedPartProgress
     public List<byte> Parts { get; set; }
 
     private static readonly FieldInfo Attach = AccessTools.DeclaredField(typeof(UnitPart), "attachInfo");
-    private static readonly FieldInfo ParentField = AccessTools.Field(Attach.FieldType, "parentPart");
-    private static readonly FieldInfo BrokenField = AccessTools.Field(Attach.FieldType, "detachedFromParentPart");
+    private static readonly FieldInfo ParentField = AccessTools.Field(Attach.FieldType, "ParentPart");
+    private static readonly FieldInfo BrokenField = AccessTools.Field(Attach.FieldType, "Broken");
     private static readonly FieldInfo Critical = AccessTools.DeclaredField(typeof(UnitPart), "criticalPart");
     private static readonly FieldInfo Streamlining = AccessTools.DeclaredField(typeof(AeroPart), "streamlining");
     private static int restoreDepth;
@@ -26,15 +26,15 @@ internal sealed class DetachedPartProgress
         var result = new DetachedPartProgress { Definition = unit.definition.jsonKey, Parts = new List<byte>() };
         foreach (var part in parts)
         {
-            if (!part.IsDetached())
+            if (!part.id.IsValid || !part.IsDetached())
                 continue;
             CampaignProgress.Try(log, $"capture detached part {part.id} of '{unitName}'", () =>
             {
                 var attachment = Attach.GetValue(part);
-                if (attachment == null || !(bool)BrokenField.GetValue(attachment))
+                if (!(bool)BrokenField.GetValue(attachment))
                     return; // The parent detachment already accounts for inherited loss.
                 Validate(unit, part, parts);
-                result.Parts.Add(part.id);
+                result.Parts.Add((byte)part.id.Index);
             });
         }
         return result;
@@ -51,7 +51,7 @@ internal sealed class DetachedPartProgress
         {
             CampaignProgress.Try(log, $"match detached part {id} of '{unitName}'", () =>
             {
-                var part = parts.SingleOrDefault(candidate => candidate.id == id);
+                var part = parts.SingleOrDefault(candidate => candidate.id.Index == id);
                 if (part == null)
                     throw new InvalidOperationException("No matching part ID.");
                 Validate(unit, part, parts);
@@ -73,10 +73,12 @@ internal sealed class DetachedPartProgress
                 {
                     var parent = Parent(part);
                     var velocity = part.rb != null ? part.rb.GetPointVelocity(part.transform.position) : Vector3.zero;
-                    part.Detach(velocity, part.transform.position - unit.transform.position);
+                    // The native aero break path expresses its position relative to the unit root.
+                    var origin = part is AeroPart ? unit.transform.position : parent.transform.position;
+                    part.Break(velocity, part.transform.position - origin);
                     if (!part.IsDetached())
                         throw new InvalidOperationException("The game did not detach the part.");
-                    // Native aircraft break detection adds this drag before broadcasting Detach.
+                    // Native aircraft break detection adds this drag before broadcasting BreakPart.
                     if (part is AeroPart)
                     {
                         float drag = (float)Streamlining.GetValue(part);
@@ -117,8 +119,7 @@ internal sealed class DetachedPartProgress
 
     private static UnitPart Parent(UnitPart part)
     {
-        var attachment = Attach.GetValue(part);
-        return attachment == null ? null : (UnitPart)ParentField.GetValue(attachment);
+        return (UnitPart)ParentField.GetValue(Attach.GetValue(part));
     }
 
     private static int Depth(UnitPart part)
@@ -181,7 +182,7 @@ internal sealed class DetachedPartProgress
             yield return AccessTools.DeclaredMethod(typeof(AeroPart), nameof(AeroPart.SpawnFragments));
             yield return AccessTools.DeclaredMethod(typeof(UnitPart), nameof(UnitPart.SpawnFragments));
             yield return AccessTools.DeclaredMethod(typeof(FuelTank), "FuelTank_OnDetach");
-            yield return AccessTools.DeclaredMethod(typeof(MountedCargo), "MountedCargo_OnPartDetached");
+            yield return AccessTools.DeclaredMethod(typeof(MountedUnit), "MountedCargo_OnPartDetached");
             yield return AccessTools.DeclaredMethod(typeof(PartDamageTracker), "PartDamageTracker_OnPartDetached");
             yield return AccessTools.DeclaredMethod(typeof(ShipPart), nameof(ShipPart.Flood));
         }

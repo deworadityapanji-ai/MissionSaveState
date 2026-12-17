@@ -1,6 +1,6 @@
 # Mission Save State: technical notes
 
-For modders, testers and anyone curious how saves work. Players only need the [README](../README.md).
+Mission Save State 0.8.0 targets Nuclear Option 0.35 (Unity 6000.3.28f1) and BepInEx 5. See the [README](../README.md) for player instructions.
 
 ## Persistent host
 

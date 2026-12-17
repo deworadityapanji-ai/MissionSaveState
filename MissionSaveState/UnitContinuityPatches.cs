@@ -88,7 +88,7 @@ internal static class UnitContinuityPatches
                 UnitContinuity.RequireDefinition(motion.Definition, ship);
                 if (motion.Velocity.HasValue)
                     CampaignProgress.Try(log, $"restore '{name}' velocity", () =>
-                        ship.rb.velocity = UnitContinuity.CheckedVector(motion.Velocity.Value));
+                        ship.rb.linearVelocity = UnitContinuity.CheckedVector(motion.Velocity.Value));
                 if (motion.AngularVelocity.HasValue)
                     CampaignProgress.Try(log, $"restore '{name}' angular velocity", () =>
                         ship.rb.angularVelocity = UnitContinuity.CheckedVector(motion.AngularVelocity.Value));

@@ -205,7 +205,7 @@ internal sealed class HangarProgress
 
     private Hangar Resolve()
     {
-        if (string.IsNullOrEmpty(Owner) || !UnitRegistry.customIDLookup.TryGetValue(Owner, out var owner)
+        if (string.IsNullOrEmpty(Owner) || !UnitRegistry.TryGetUnit(Owner, out var owner)
             || owner == null || owner.BuiltIn != Map || owner.disabled || owner.unitState == Unit.UnitState.Destroyed
             || (Map && owner.MapUniqueName != Owner))
             throw new InvalidOperationException("The attached building or ship is missing or disabled.");
@@ -221,7 +221,7 @@ internal sealed class HangarProgress
 
     private Aircraft FindAircraft()
     {
-        if (string.IsNullOrEmpty(Aircraft) || !UnitRegistry.customIDLookup.TryGetValue(Aircraft, out var unit)
+        if (string.IsNullOrEmpty(Aircraft) || !UnitRegistry.TryGetUnit(Aircraft, out var unit)
             || !(unit is Aircraft aircraft) || aircraft == null)
             return null;
         UnitContinuity.RequireDefinition(AircraftDefinition, aircraft);

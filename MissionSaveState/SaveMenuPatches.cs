@@ -290,8 +290,8 @@ internal static class SaveMenuPatches
             else
             {
                 network = NetworkManagerNuclearOption.i;
-                var mapLoader = ReadField<MapLoader>(network, "mapLoader");
-                MissionTag.AddAutoTags(mission, mapLoader);
+
+                MissionTag.AddAutoTags(mission);
                 if (!mission.missionSettings.Tags.Contains(MissionTag.SinglePlayer))
                 {
                     reason = "The newest save does not support single-player.";
@@ -355,7 +355,7 @@ internal static class SaveMenuPatches
                 // A native map-load failure stops the server and begins a main-menu transition.
                 float deadline = Time.realtimeSinceStartup + 10f;
                 while ((GameManager.gameState != GameState.Menu || NetworkManagerNuclearOption.IsLoadingScene
-                        || SceneManager.GetActiveScene().path != MapLoader.MainMenu)
+                        || SceneManager.GetActiveScene().path != MapLoader.i.MainMenu)
                     && Time.realtimeSinceStartup < deadline)
                     await UniTask.NextFrame();
             }

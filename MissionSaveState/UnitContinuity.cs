@@ -114,8 +114,8 @@ internal sealed class PartDamageProgress
         {
             CampaignProgress.Try(log, $"capture '{name}' part {part?.id}", () =>
             {
-                if (part != null && !part.IsDetached() && CampaignProgress.IsFinite(part.hitPoints) && part.hitPoints < 100f)
-                    state.Parts.Add(part.id, part.hitPoints);
+                if (part != null && part.id.IsValid && !part.IsDetached() && CampaignProgress.IsFinite(part.hitPoints) && part.hitPoints < 100f)
+                    state.Parts.Add((byte)part.id.Index, part.hitPoints);
             });
         }
         return state;
@@ -131,7 +131,7 @@ internal sealed class PartDamageProgress
         {
             CampaignProgress.Try(log, $"restore '{name}' part {entry.Key}", () =>
             {
-                var part = unit.partLookup.SingleOrDefault(candidate => candidate != null && candidate.id == entry.Key);
+                var part = unit.partLookup.SingleOrDefault(candidate => candidate != null && candidate.id.Index == entry.Key);
                 if (part == null || part.IsDetached() || !entry.Value.HasValue || !CampaignProgress.IsFinite(entry.Value.Value)
                     || entry.Value.Value > 100f)
                     throw new InvalidOperationException("No matching surviving part or valid hit points.");

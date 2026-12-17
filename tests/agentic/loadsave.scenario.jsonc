@@ -1,0 +1,14 @@
+// 0.35 port: loading a Mission Save State save. Launch this, copy loadsave.savestate.json into the mission folder as
+// savestate.json, then `call restart`: the game's own restart reloads the save with its sidecar (missionName set to the
+// framework's folder name "_agentic loadsave"). Judge from LogOutput: "Found sidecar v5" and "Restored sidecar v5 ...".
+{
+  "mission": "loadsave.mission.json",
+  "mods": "clean",
+  "plugins": ["../../MissionSaveState/bin/Release/netstandard2.1"],
+  "config": { "com.personal.missionsavestate": { "General": { "SaveOnExit": false, "MaxSaves": 0 } } },
+  "timeout": 300,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "check": { "path": "own.alive", "eq": true }, "for": 3, "label": "saved aircraft alive" },
+  ],
+}

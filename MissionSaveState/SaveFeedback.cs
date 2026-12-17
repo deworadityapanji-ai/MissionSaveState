@@ -114,12 +114,13 @@ internal sealed class SaveFeedback
             || NetworkManagerNuclearOption.IsLoadingScene)
             return false;
         var gameplay = SceneSingleton<GameplayUI>.i;
-        var feed = SceneSingleton<MessageUI>.i;
+        var feed = gameplay != null ? gameplay.MessageUI : null;
         if (gameplay == null || gameplay.gameplayCanvas == null || !gameplay.gameplayCanvas.isActiveAndEnabled
             || feed == null || !feed.isActiveAndEnabled)
             return false;
         var messageText = AccessTools.DeclaredField(typeof(MessageUI), "messageText")?.GetValue(feed) as TMP_Text;
-        if (messageText == null || messageText.GetComponentsInParent<Canvas>(true).Any(canvas => !canvas.enabled))
+        if (messageText == null || !messageText.isActiveAndEnabled
+            || messageText.GetComponentsInParent<Canvas>(true).Any(canvas => !canvas.isActiveAndEnabled))
             return false;
         gameplay.GameMessage(text);
         return true;

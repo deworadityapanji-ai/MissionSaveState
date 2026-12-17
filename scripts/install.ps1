@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if (Get-Process NuclearOption -ErrorAction SilentlyContinue) { throw 'Nuclear Option is running: close it before installing.' }
 
-$dll = Join-Path $PSScriptRoot "..\MissionSaveState\bin\$Configuration\net472\MissionSaveState.dll"
+$dll = Join-Path $PSScriptRoot "..\MissionSaveState\bin\$Configuration\netstandard2.1\MissionSaveState.dll"
 if (-not (Test-Path $dll)) { throw "Not built yet: $dll" }
 
 $target = Join-Path $GameDir 'BepInEx\plugins\MissionSaveState'

@@ -90,7 +90,7 @@ internal sealed class SaveState
         var buildingKeys = new HashSet<(bool Map, string Name)>();
         // Include previously disabled units and map objects that may have left allUnits.
         var persistentUnits = new HashSet<Unit>(UnitRegistry.persistentUnitLookup.Values.Select(record => record.unit));
-        foreach (var unit in persistentUnits.Concat(UnitRegistry.customIDLookup.Values).Distinct())
+        foreach (var unit in persistentUnits.Concat(NamedUnits.Registry.Values).Distinct())
         {
             if (ReferenceEquals(unit, null))
                 continue;

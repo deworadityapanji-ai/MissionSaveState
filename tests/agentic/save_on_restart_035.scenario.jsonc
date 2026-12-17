@@ -1,0 +1,21 @@
+// 0.35 port smoke: Mission Save State loads on game 0.35 (clean tier, this build only), the mission runs,
+// and with SaveOnExit on, the game's own restart writes a save through the mod's exit hook.
+// The verdict covers load + flight + restart; the save itself is read from the run's LogOutput.log afterwards.
+// MaxSaves = 0 so this build never prunes the player's real MissionSaves folder.
+{
+  "mission": "airborne",
+  "mods": "clean",
+  "plugins": ["../../MissionSaveState/bin/Release/netstandard2.1"],
+  "config": {
+    "com.personal.missionsavestate": { "General": { "SaveOnExit": true, "MaxSaves": 0 } }
+  },
+  "timeout": 180,
+  "steps": [
+    { "require": { "path": "own.alive", "eq": true } },
+    { "fly": { "mode": "hold", "alt_msl_m": 3000, "hdg_deg": 0, "throttle": 0.8 } },
+    { "wait": { "path": "own.alt_msl_m", "near": 3000, "tol": 150 }, "timeout": 30, "hold": 3, "label": "flying the airborne start" },
+    { "restart": {} },
+    { "wait": { "path": "own.alive", "eq": true }, "timeout": 60, "label": "mission back after restart" },
+    { "check": { "path": "own.alive", "eq": true }, "for": 5, "label": "aircraft alive after the restart" },
+  ],
+}

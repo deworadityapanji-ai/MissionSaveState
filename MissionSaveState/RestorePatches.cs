@@ -91,7 +91,7 @@ internal static class RestorePatches
 
                 foreach (var key in current.Buildings.Where(key => key.Map))
                 {
-                    if (UnitRegistry.customIDLookup.TryGetValue(key.Name, out var unit)
+                    if (UnitRegistry.TryGetUnit(key.Name, out var unit)
                         && unit is Building building && building != null && building.BuiltIn)
                         ApplyBuilding(current, key, building);
                 }
@@ -275,22 +275,16 @@ internal static class RestorePatches
         if (start == null || objectives.StartObjective == null)
             throw new InvalidOperationException("The native objective startup method is unavailable.");
 
-        var bootstrap = objectives.StartObjective.Outcomes.SingleOrDefault(outcome =>
-            outcome.SavedOutcome is SpawnUnitSavedOutcome
-            && outcome.SavedOutcome.UniqueName == MissionObjectivesFactory.MissionStartSpawnUnitName
-            && !objectives.AllOutcomes.Contains(outcome));
-
-        if (current.State.Objectives[MissionObjectivesFactory.MissionStartName].Status == ObjectiveStatus.Complete)
+        // MissionRunner.OnMissionStart runs this before starting the Mission Start objective.
+        // It queues player-controlled aircraft before ServerMissionStart assigns them.
+        current.SpawningStartingUnits = true;
+        try
         {
-            current.SpawningStartingUnits = true;
-            try
-            {
-                bootstrap?.Complete(objectives.StartObjective);
-            }
-            finally
-            {
-                current.SpawningStartingUnits = false;
-            }
+            objectives.StartingUnitsOutcome?.Complete(objectives.StartObjective);
+        }
+        finally
+        {
+            current.SpawningStartingUnits = false;
         }
 
         int complete = 0;
@@ -464,7 +458,7 @@ internal static class RestorePatches
     private static bool HasNativeRepair(Building building) =>
         (float)AccessTools.Field(typeof(Building), "repairTime").GetValue(building) < 999999f;
 
-    [HarmonyPatch(typeof(Unit), nameof(Unit.ReportKilled))]
+    [HarmonyPatch(typeof(Unit), nameof(Unit.ReportKilled), new[] { typeof(KillCause) })]
     private static class KillRewardPatch
     {
         // Disable callbacks can synchronously collapse another building and report its loss.

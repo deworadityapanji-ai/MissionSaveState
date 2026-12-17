@@ -1,0 +1,208 @@
+{
+ "version": 5,
+ "missionName": "_agentic loadsave",
+ "savedAtUtc": "2026-12-17T20:40:15.0027434Z",
+ "destroyedUnits": [],
+ "destroyedBuildings": [],
+ "objectives": {
+  "Mission Start": {
+   "status": "Complete",
+   "type": "None",
+   "activeIndex": -1,
+   "targets": null,
+   "remaining": null,
+   "markedComplete": false,
+   "elapsedSeconds": null,
+   "crashes": null,
+   "sortieScore": null,
+   "dialogueAcknowledged": false
+  }
+ },
+ "spawnedStatics": [],
+ "campaign": {
+  "elapsedSeconds": 5.42244768,
+  "escalation": 0.0,
+  "factions": {
+   "Primeva": {
+    "score": 0.0,
+    "bonusIncome": 0.0,
+    "excessFundsThreshold": 999999.0,
+    "regularIncome": 0.0,
+    "joinAllowance": 9999.0,
+    "taxRate": 0.2,
+    "killReward": 1.0,
+    "excessFundsDistributePercent": 0.25,
+    "preventJoin": false,
+    "preventDonation": true,
+    "restrictedAircraft": [],
+    "restrictedWeapons": [],
+    "aiAircraftLimit": 0,
+    "extraReservesPerPlayer": 0,
+    "reduceAiPerFriendlyPlayer": 0.0,
+    "addAiPerEnemyPlayer": 0.0
+   },
+   "Boscali": {
+    "score": 0.0,
+    "bonusIncome": 0.0,
+    "excessFundsThreshold": 999999.0,
+    "regularIncome": 0.0,
+    "joinAllowance": 9999.0,
+    "taxRate": 0.2,
+    "killReward": 1.0,
+    "excessFundsDistributePercent": 0.25,
+    "preventJoin": false,
+    "preventDonation": true,
+    "restrictedAircraft": [],
+    "restrictedWeapons": [],
+    "aiAircraftLimit": 0,
+    "extraReservesPerPlayer": 0,
+    "reduceAiPerFriendlyPlayer": 0.0,
+    "addAiPerEnemyPlayer": 0.0
+   }
+  },
+  "player": {
+   "faction": "Primeva",
+   "rank": 6,
+   "score": 0.0,
+   "scoreOffset": -240.0,
+   "allocation": 9993.271
+  },
+  "factories": [],
+  "ammo": {
+   "Agentic_Own": {
+    "definition": "Multirole1",
+    "weapons": [
+     {
+      "kind": "Gun",
+      "info": "Gun27mm_Autocannon",
+      "station": 0,
+      "slot": 0,
+      "hardpoint": 4,
+      "ammo": 540,
+      "loaded": 540,
+      "magazines": 0,
+      "reloadSeconds": 0.0,
+      "currentCell": null
+     },
+     {
+      "kind": "MountedMissile",
+      "info": "AAM2_info",
+      "station": 1,
+      "slot": 0,
+      "hardpoint": 5,
+      "ammo": 1,
+      "loaded": null,
+      "magazines": null,
+      "reloadSeconds": null,
+      "currentCell": null
+     },
+     {
+      "kind": "MountedMissile",
+      "info": "AAM2_info",
+      "station": 1,
+      "slot": 1,
+      "hardpoint": 5,
+      "ammo": 1,
+      "loaded": null,
+      "magazines": null,
+      "reloadSeconds": null,
+      "currentCell": null
+     },
+     {
+      "kind": "MountedMissile",
+      "info": "AAM2_info",
+      "station": 1,
+      "slot": 2,
+      "hardpoint": 5,
+      "ammo": 1,
+      "loaded": null,
+      "magazines": null,
+      "reloadSeconds": null,
+      "currentCell": null
+     },
+     {
+      "kind": "MountedMissile",
+      "info": "AAM2_info",
+      "station": 1,
+      "slot": 3,
+      "hardpoint": 3,
+      "ammo": 1,
+      "loaded": null,
+      "magazines": null,
+      "reloadSeconds": null,
+      "currentCell": null
+     },
+     {
+      "kind": "MountedMissile",
+      "info": "AAM2_info",
+      "station": 1,
+      "slot": 4,
+      "hardpoint": 3,
+      "ammo": 1,
+      "loaded": null,
+      "magazines": null,
+      "reloadSeconds": null,
+      "currentCell": null
+     },
+     {
+      "kind": "MountedMissile",
+      "info": "AAM2_info",
+      "station": 1,
+      "slot": 5,
+      "hardpoint": 3,
+      "ammo": 1,
+      "loaded": null,
+      "magazines": null,
+      "reloadSeconds": null,
+      "currentCell": null
+     },
+     {
+      "kind": "MountedMissile",
+      "info": "AAM3_info",
+      "station": 2,
+      "slot": 0,
+      "hardpoint": 0,
+      "ammo": 1,
+      "loaded": null,
+      "magazines": null,
+      "reloadSeconds": null,
+      "currentCell": null
+     },
+     {
+      "kind": "MountedMissile",
+      "info": "AAM3_info",
+      "station": 2,
+      "slot": 1,
+      "hardpoint": 8,
+      "ammo": 1,
+      "loaded": null,
+      "magazines": null,
+      "reloadSeconds": null,
+      "currentCell": null
+     }
+    ],
+    "countermeasures": [
+     {
+      "component": "FlareEjector:",
+      "ammo": 72
+     }
+    ],
+    "sortieScore": 0.0
+   }
+  }
+ },
+ "continuity": {
+  "damage": {},
+  "detached": {},
+  "landed": {},
+  "orders": {},
+  "carriers": {}
+ },
+ "hangars": [],
+ "cameraView": {
+  "state": "cockpit",
+  "zoom": null,
+  "pan": null,
+  "tilt": null
+ }
+}

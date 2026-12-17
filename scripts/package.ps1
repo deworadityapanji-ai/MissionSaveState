@@ -9,7 +9,7 @@ if ($version -notmatch '^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$') {
 
 & (Join-Path $PSScriptRoot 'build.ps1') -Configuration Release
 
-$dll = Join-Path $root 'MissionSaveState\bin\Release\net472\MissionSaveState.dll'
+$dll = Join-Path $root 'MissionSaveState\bin\Release\netstandard2.1\MissionSaveState.dll'
 $readme = Join-Path $root 'README.md'
 $dist = Join-Path $root 'dist'
 $null = [System.IO.Directory]::CreateDirectory($dist)

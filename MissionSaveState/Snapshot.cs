@@ -49,7 +49,7 @@ internal sealed class Snapshot
         var spawnOutcomes = copy.outcomes.OfType<SpawnUnitSavedOutcome>().ToArray();
         var scriptedNames = new HashSet<string>(spawnOutcomes.SelectMany(outcome => outcome.UnitsToSpawn), StringComparer.Ordinal);
         reservedNames.UnionWith(scriptedNames);
-        reservedNames.UnionWith(UnitRegistry.customIDLookup.Keys);
+        reservedNames.UnionWith(NamedUnits.Registry.Keys);
 
         foreach (var saved in copiedUnits)
         {
@@ -344,17 +344,17 @@ internal sealed class Snapshot
     }
 
     private static float CurrentSpeed(Unit unit) =>
-        unit.LocalSim && unit.rb != null ? unit.rb.velocity.magnitude : unit.speed;
+        unit.LocalSim && unit.rb != null ? unit.rb.linearVelocity.magnitude : unit.speed;
 
     private static SavedLoadout SaveLoadout(Aircraft aircraft)
     {
-        var mounts = aircraft.weaponManager.GetCurrentLoadout()?.weapons;
+        var mounts = aircraft.weaponManager.GetCurrentLoadout()?.mounts;
         if (mounts == null)
             return null;
 
         var saved = new SavedLoadout();
         foreach (var mount in mounts)
-            saved.Selected.Add(new SavedLoadout.SelectedMount { Key = mount != null ? mount.jsonKey : "" });
+            saved.Selected.Add(SavedMount.FromMount(mount));
         return saved;
     }
 
