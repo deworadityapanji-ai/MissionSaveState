@@ -28,7 +28,19 @@ internal static class CampaignRestorePatches
                 HangarProgress.RestoreStartup(RestorePatches.StateFor(mission), mission, RestorePatches.Log);
             });
             CampaignProgress.Try(RestorePatches.Log, "report restored unit state", UnitContinuityPatches.ReportStartup);
+            CampaignProgress.Try(RestorePatches.Log, "restore known units", RestoreTracking);
         }
+    }
+
+    private static void RestoreTracking()
+    {
+        var state = RestorePatches.StateFor(MissionManager.CurrentMission);
+        var manager = NetworkSceneSingleton<MissionManager>.i;
+        if (state?.Tracking == null || manager == null || !manager.IsServer || !MissionManager.IsRunning)
+            return;
+        var tracking = state.Tracking;
+        state.Tracking = null;
+        RestorePatches.Log.LogInfo($"Restored {tracking.Apply(RestorePatches.Log)} units known to the factions.");
     }
 
     private static void RestoreCampaign()

@@ -39,6 +39,10 @@ internal sealed class SaveState
     public List<HangarProgress> Hangars { get; set; }
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
     public CameraViewProgress CameraView { get; set; }
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public CockpitProgress Cockpit { get; set; }
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public TrackingProgress Tracking { get; set; }
     [JsonIgnore] internal bool HangarRestoreStarted;
     [JsonIgnore] internal int HangarLinksRestored;
 
@@ -199,6 +203,10 @@ internal sealed class SaveState
         json.Remove("continuity");
         json.Remove("hangars");
         json.Remove("cameraView");
+        var cockpit = json["cockpit"];
+        var tracking = json["tracking"];
+        json.Remove("cockpit");
+        json.Remove("tracking");
         var state = json.ToObject<SaveState>(JsonSerializer.Create(Settings));
         if (!(json["objectives"] is JObject) || !(json["destroyedUnits"] is JArray)
             || !(json["destroyedBuildings"] is JArray) || !(json["spawnedStatics"] is JArray)
@@ -215,6 +223,8 @@ internal sealed class SaveState
         if (version >= 4)
             state.Hangars = ReadOptional<List<HangarProgress>>(hangars, "hangar occupancy", log);
         state.CameraView = ReadOptional<CameraViewProgress>(cameraView, "camera view", log);
+        state.Cockpit = ReadOptional<CockpitProgress>(cockpit, "cockpit", log);
+        state.Tracking = ReadOptional<TrackingProgress>(tracking, "known units", log);
         log.LogInfo($"Found sidecar v{version} for '{mission.Name}'.");
         return state;
     }

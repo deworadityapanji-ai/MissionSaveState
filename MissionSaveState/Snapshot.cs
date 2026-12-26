@@ -143,6 +143,9 @@ internal sealed class Snapshot
 
         var state = SaveState.Capture(original, saveName, sourceUnits, log);
         state.CameraView = CameraViewProgress.Capture(log);
+        string NameOf(Unit unit) => targetNames.TryGetValue(unit.persistentID, out var savedName) ? savedName : unit.UniqueName;
+        CampaignProgress.Try(log, "capture cockpit settings", () => state.Cockpit = CockpitProgress.Capture(NameOf, log));
+        CampaignProgress.Try(log, "capture known units", () => state.Tracking = TrackingProgress.Capture(NameOf, log));
         try
         {
             state.Campaign = CampaignProgress.Capture(armedUnits, log);

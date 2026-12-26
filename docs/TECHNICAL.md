@@ -48,6 +48,18 @@ The camera restore runs once, one frame after the saved local aircraft spawns an
 - Save in chase or orbit, switch views, then start the save via **Continue** and the **Saves** tab. Check for `Restored camera view '<state>'.` and verify the external view's zoom. For orbit, also verify pan and tilt.
 - Quick-load the same save from a different view. Check that the live view wins. Repeat with no player aircraft in the save and with the camera setting off.
 
+### Cockpit settings
+
+The optional `cockpit` field records gear, throttle, the custom axis (nozzles), radar, flight assist, auto hover, linked guns, selected weapon and countermeasure, and the target list of the local player's aircraft, in the air and on the ground. It is applied once, a few frames after the saved player aircraft has its player pilot, because the game sets its own defaults until then. Weapons and countermeasures are selected by stepping, and targets through the HUD, so the displays follow.
+
+- Save in flight with gear down, radar off, a missile selected, and two targets, then quick-load. Check that each comes back, and look for `Restored cockpit settings.`
+
+### Known enemy units
+
+The optional `tracking` field records, for each faction, the units it knows, with their last known position and the age of the sighting. Missiles are left out. After mission startup the host reports each unit to its faction through the game's own call, then puts back the saved position and age. Units a sensor has already found again keep the newer sighting.
+
+- Scout a unit outside sensor range, save, and quick-load. Check that it is still on the map, and look for `Restored <count> units known to the factions.`
+
 ### General save and resume checks
 
 - Launch the game with a legacy save and a regular User mission. Look for `Migrated mission save '<name>' to '<path>'.` or `Could not migrate mission save '<name>':`. Check that the legacy save appears in Saves, and the regular mission is still in User and All.
@@ -104,7 +116,7 @@ For a new v5 save and reload, look for these lines in `BepInEx/LogOutput.log`:
 ## Not restored yet
 
 - Critical detachments, stand-alone wheel breaks that leave the attached part intact, fuel leaks and fires, existing ship flooding, wrecks, scenery destruction, and exact building repair progress.
-- Player-owned airframe inventory, reserve requests, faction deployment and income scheduler phases, tracking, and warhead distribution among individual airbases.
+- Player-owned airframe inventory, reserve requests, faction deployment and income scheduler phases, and warhead distribution among individual airbases.
 - AI aircraft tasks, surface convoy/formation membership, and specialized task state such as repair assignments, wreck recovery, landing-craft docking, or the remaining duration of a timed hold.
 - Durable effects of completed outcomes beyond the captured state.
 - Cargo and troop counts, sling loads, special flare and smoke mounts, pod and jammer state, launcher rearm queues, rotary rack phase, and gun heat or firing cooldowns.
