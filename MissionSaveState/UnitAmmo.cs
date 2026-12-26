@@ -99,9 +99,8 @@ internal sealed class UnitAmmo
             {
                 CampaignProgress.Try(log, $"restore '{name}' weapon {rounds?.Station}/{rounds?.Slot}", () =>
                 {
-                    var (station, weapon) = FindWeapon(unit, rounds);
-                    if (!seen.Add(weapon))
-                        throw new InvalidOperationException("Duplicate weapon entry.");
+                    var (station, weapon) = FindWeapon(unit, rounds, seen);
+                    seen.Add(weapon);
                     RestoreWeapon(weapon, rounds);
                     stations.Add(station);
                     if (weapon is MissileLauncher launcher && rounds.CurrentCell.HasValue)
@@ -134,12 +133,12 @@ internal sealed class UnitAmmo
         return applied || stations.Count > 0 || counters > 0;
     }
 
-    private static (WeaponStation Station, Weapon Weapon) FindWeapon(Unit unit, WeaponRounds rounds)
+    private static (WeaponStation Station, Weapon Weapon) FindWeapon(Unit unit, WeaponRounds rounds, HashSet<Weapon> used)
     {
         if (rounds == null || !rounds.Ammo.HasValue)
             throw new InvalidOperationException("Missing weapon record or count.");
 
-        bool Matches(Weapon weapon) => weapon != null && weapon.GetType().Name == rounds.Kind
+        bool Matches(Weapon weapon) => weapon != null && !used.Contains(weapon) && weapon.GetType().Name == rounds.Kind
             && weapon.info?.name == rounds.Info && HardpointOf(weapon)?.HardpointIndex == rounds.Hardpoint;
 
         if (rounds.Station >= 0 && rounds.Station < unit.weaponStations.Count)
@@ -148,9 +147,13 @@ internal sealed class UnitAmmo
             if (rounds.Slot >= 0 && rounds.Slot < station.Weapons.Count && Matches(station.Weapons[rounds.Slot.Value]))
                 return (station, station.Weapons[rounds.Slot.Value]);
         }
+        // The game reorders a station as weapons are used. Weapons of one kind on one hardpoint are
+        // interchangeable, so take any that no other record has claimed.
         if (rounds.Hardpoint >= 0)
-            return unit.weaponStations.SelectMany(station => station.Weapons.Where(Matches)
-                .Select(weapon => (station, weapon))).Single();
+            foreach (var station in unit.weaponStations)
+                foreach (var weapon in station.Weapons)
+                    if (Matches(weapon))
+                        return (station, weapon);
         throw new InvalidOperationException("No matching weapon in the saved station and slot.");
     }
 
@@ -177,7 +180,11 @@ internal sealed class UnitAmmo
                 int loaded = rounds.Loaded.Value;
                 int magazines = rounds.Magazines.Value;
                 float reload = rounds.ReloadSeconds.Value;
-                if (loaded < 0 || loaded > capacity || magazines < 0 || magazines > Read<int>(gun, "maxMagazines")
+                // Gun.Rearm counts the loaded magazine as a spare too, so a rearmed gun can report one over its maximum.
+                int maxMagazines = Read<int>(gun, "maxMagazines");
+                if (maxMagazines > 0 && magazines == maxMagazines + 1)
+                    magazines = maxMagazines;
+                if (loaded < 0 || loaded > capacity || magazines < 0 || magazines > maxMagazines
                     || !CampaignProgress.IsFinite(reload) || reload < 0f)
                     throw new InvalidOperationException("Invalid gun magazine state.");
                 var hardpoint = HardpointOf(gun);
