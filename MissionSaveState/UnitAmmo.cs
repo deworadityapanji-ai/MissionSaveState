@@ -119,7 +119,7 @@ internal sealed class UnitAmmo
                     (weapon is Gun && weapon.GetReloadProgress() > 0f || weapon is MissileLauncher && weapon.ammo == 0));
                 station.Updated();
                 if (unit.IsServer)
-                    unit.RpcSyncAmmoCount(station.Number, station.Ammo);
+                    unit.SendRpcSyncAmmoCount(station.Number);
             });
         }
         if (!(unit is Aircraft aircraft))

@@ -52,6 +52,8 @@ Your saves are always available under **Missions > Saves**.
 - ✅ Your faction, rank, funds and ammo
 - ✅ Parked and carrier aircraft, hangars, convoys and ships on their routes
 - ✅ Your camera view (cockpit or third person)
+- ✅ Your cockpit settings: gear, throttle, radar, selected weapon, targets and more
+- ✅ The enemies your side has scouted
 
 **Known minor issues:** fires and smoke don't come back after loading, missiles in flight may disappear, and AI pilots restart what they were doing.
 
