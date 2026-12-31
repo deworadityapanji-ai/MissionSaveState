@@ -104,6 +104,8 @@ internal static class UnitContinuityPatches
                 state.Damage.Remove(name);
                 state.DamagedRestored++;
                 log.LogDebug($"Restored sidecar v3 damage for '{name}'.");
+                if (unit is Aircraft damaged)
+                    HideUndamagedParts(damaged);
             });
         }
         if (state.Detached != null && state.Detached.TryGetValue(name, out var detached))
@@ -119,6 +121,15 @@ internal static class UnitContinuityPatches
                 }
             });
         }
+        // Before the parked state, which has the last word on an aircraft that stands on the ground.
+        if (unit is Aircraft flying && !state.StartupFinished)
+        {
+            FlightProgress flight = null;
+            state.Flights?.TryGetValue(name, out flight);
+            if (flight != null)
+                CampaignProgress.Try(log, $"restore flight of '{name}'", () => flight.Apply(name, flying, log));
+            CampaignProgress.Try(log, $"restore steering of '{name}'", () => FlightProgress.Steer(flying, flight));
+        }
         if (unit is Aircraft aircraft && state.Landed != null && state.Landed.TryGetValue(name, out var landed))
         {
             CampaignProgress.Try(log, $"restore parked aircraft '{name}'", () =>
@@ -129,6 +140,36 @@ internal static class UnitContinuityPatches
                 log.LogInfo($"Restored sidecar v3 parked aircraft '{name}'.");
             });
         }
+    }
+
+    // The damage display lights up every part of a new aircraft and fades them out again. The first damage stops
+    // the fade, so restored damage would leave the whole aircraft lit as if every part was hit.
+    private static void HideUndamagedParts(Aircraft aircraft)
+    {
+        var display = AccessTools.Field(typeof(Aircraft), "statusDisplay").GetValue(aircraft) as StatusDisplay;
+        if (display == null)
+            return;
+        foreach (var part in (List<PartStatusDisplay>)AccessTools.Field(typeof(StatusDisplay), "statusDisplays").GetValue(display))
+        {
+            if (part?.partImage == null)
+                continue;
+            var color = part.partImage.color;
+            color.a = 1f - part.displayCondition;
+            part.partImage.color = color;
+        }
+    }
+
+    private static void ResumeFlights(UnitContinuity state)
+    {
+        if (state.Flights == null)
+            return;
+        foreach (var entry in state.Flights)
+            CampaignProgress.Try(RestorePatches.Log, $"resume flight of '{entry.Key}'", () =>
+            {
+                if (entry.Value != null && UnitRegistry.TryGetUnit(entry.Key, out var unit) && unit is Aircraft aircraft && aircraft != null)
+                    entry.Value.ResumeTask(entry.Key, aircraft, RestorePatches.Log);
+            });
+        state.Flights = null;
     }
 
     [HarmonyPatch(typeof(Spawner), "TrySpawnSavedUnitInternal")]
@@ -218,6 +259,7 @@ internal static class UnitContinuityPatches
                 if (state.Orders.TryGetValue(entry.Key, out var order))
                     ApplyOrder(state, entry.Key, entry.Value, order);
             state.DeferredOrders.Clear();
+            ResumeFlights(state);
             state.StartupFinished = true;
             state.RestoredOrderUnits.Clear();
             state.PendingWarningAt = Time.realtimeSinceStartup + 60f;

@@ -116,6 +116,11 @@ internal sealed class UnitAmmo
         {
             CampaignProgress.Try(log, $"refresh '{name}' station {station.Number}", () =>
             {
+                // The game fires a station's missiles in order and rearms them from the end. A new station starts at the
+                // first one, so every missile that was used before the save would cost a press that fires nothing.
+                if (station.Weapons.Count > 0 && station.Weapons[0] is MountedMissile)
+                    Write(station, "weaponIndex", station.Weapons.TakeWhile(weapon =>
+                        weapon is MountedMissile && weapon.ammo == 0).Count());
                 station.AccountAmmo();
                 station.Reloading = station.Weapons.Any(weapon => weapon != null &&
                     (weapon is Gun && weapon.GetReloadProgress() > 0f || weapon is MissileLauncher && weapon.ammo == 0));

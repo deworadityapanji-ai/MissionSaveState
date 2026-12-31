@@ -15,6 +15,7 @@ internal sealed class UnitContinuity
     public Dictionary<string, LandedAircraftProgress> Landed { get; set; }
     public Dictionary<string, SurfaceOrderProgress> Orders { get; set; }
     public Dictionary<string, DeckMotion> Carriers { get; set; }
+    public Dictionary<string, FlightProgress> Flights { get; set; }
 
     [JsonIgnore] internal int DamagedRestored;
     [JsonIgnore] internal int DetachedRestored;
@@ -33,7 +34,8 @@ internal sealed class UnitContinuity
             Detached = new Dictionary<string, DetachedPartProgress>(StringComparer.Ordinal),
             Landed = new Dictionary<string, LandedAircraftProgress>(StringComparer.Ordinal),
             Orders = new Dictionary<string, SurfaceOrderProgress>(StringComparer.Ordinal),
-            Carriers = new Dictionary<string, DeckMotion>(StringComparer.Ordinal)
+            Carriers = new Dictionary<string, DeckMotion>(StringComparer.Ordinal),
+            Flights = new Dictionary<string, FlightProgress>(StringComparer.Ordinal)
         };
         var names = new Dictionary<Unit, string>();
         foreach (var entry in units)
@@ -57,6 +59,12 @@ internal sealed class UnitContinuity
 
             if (unit is Aircraft aircraft)
             {
+                CampaignProgress.Try(log, $"capture flight of '{name}'", () =>
+                {
+                    var flight = FlightProgress.Capture(aircraft, log);
+                    if (flight != null)
+                        result.Flights.Add(name, flight);
+                });
                 CampaignProgress.Try(log, $"capture ground state of '{name}'", () =>
                 {
                     var landed = LandedAircraftProgress.Capture(aircraft, out var carrier);

@@ -456,6 +456,12 @@ internal static class RestorePatches
                     building.Building_OnPartDamage(default);
                 }
                 building.Networkdisabled = true;
+                // It fell before the save was made. Without this it would fall again in front of the player.
+                // A repair turns all of these back on.
+                foreach (var renderer in building.GetComponentsInChildren<MeshRenderer>())
+                    renderer.enabled = false;
+                foreach (var collider in building.GetComponentsInChildren<Collider>())
+                    collider.enabled = false;
             }
             current.AppliedBuildings.Add(key);
         }

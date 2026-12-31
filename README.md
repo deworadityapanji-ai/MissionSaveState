@@ -59,9 +59,10 @@ Your saves are always available under **Missions > Saves**.
 - ✅ Your credit for kills, repairs and refuelling by units you deployed
 - ✅ How much cargo is left in a plane, and the vehicles you just dropped from it
 - ✅ Loads hanging from a sling hook
+- ✅ How AI aircraft were flying, and whether they were taking off or landing
 - ✅ Reinforcement groups, whether they have arrived or are still on their way
 
-**Known minor issues:** fires and smoke don't come back after loading, missiles in flight may disappear, and AI pilots restart what they were doing.
+**Known minor issues:** fires and smoke don't come back after loading, missiles in flight may disappear, and AI pilots pick a new target.
 
 ## Your saves
 
